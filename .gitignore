@@ -1,0 +1,24 @@
+# Private local audit data, passwords, and built portals (NEVER commit!)
+workspace_data/
+dist_portal/
+*.db
+*.db-journal
+*.db-wal
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Temp audit artifacts
+audit_facts*.json
+ai_findings*.json
+laporan_audit*.html
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

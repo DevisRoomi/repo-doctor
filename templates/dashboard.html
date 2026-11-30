@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repo Auditor Studio — Master Admin</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #111827;
+      --accent: #2563eb;
+      --good: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    .shell { max-width: 1120px; margin: 0 auto; padding: 26px 20px 80px; }
+
+    /* Top Nav */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: #111827; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 9px;
+      border-radius: 8px; letter-spacing: .04em;
+    }
+    .brand-title { font-size: 18px; font-weight: 700; }
+    .storage-pill {
+      font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px;
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .tab-btn {
+      padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+      font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Single Input Hero Card */
+    .audit-bar-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; margin-bottom: 22px; box-shadow: 0 2px 12px rgba(15,23,42,.04);
+    }
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .main-input {
+      flex: 1; min-width: 260px; padding: 12px 15px; border: 1.5px solid var(--border);
+      border-radius: 12px; font-size: 14.5px; outline: none; background: #fff;
+    }
+    .main-input:focus { border-color: var(--accent); }
+    .btn {
+      padding: 10px 16px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface);
+      font-size: 13.5px; font-weight: 600; color: var(--text); cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { background: var(--subtle); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { opacity: .92; background: var(--primary); }
+    .btn-accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-accent:hover { opacity: .92; background: var(--accent); }
+    .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+
+    .opt-row {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px;
+      padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
+    }
+    .opt-row input[type="text"], .opt-row select {
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: #fff;
+    }
+    .status-line { margin-top: 10px; font-size: 13px; font-weight: 600; }
+
+    /* Workspace Grid Card (Foto 1 style) */
+    .workspace-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px 30px; min-height: 360px; box-shadow: 0 2px 12px rgba(15,23,42,.03);
+    }
+    .ws-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 26px;
+    }
+    .search-input {
+      width: 220px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px;
+    }
+    .folder-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 22px; }
+    @media (max-width: 860px) { .folder-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .folder-grid { grid-template-columns: 1fr; } }
+
+    .folder-tile {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 16px 12px; border-radius: 16px; border: 1px solid transparent; cursor: pointer;
+      transition: all .14s ease;
+    }
+    .folder-tile:hover { background: var(--subtle); border-color: var(--border); transform: translateY(-2px); }
+    .folder-icon-wrap { position: relative; width: 112px; height: 86px; margin-bottom: 10px; }
+    .folder-svg { width: 100%; height: 100%; display: block; }
+    .lock-badge {
+      position: absolute; right: -4px; bottom: -2px; width: 28px; height: 28px; border-radius: 999px;
+      background: #fff; border: 1px solid #f3f4f6; box-shadow: 0 2px 8px rgba(0,0,0,.14);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .score-dot {
+      position: absolute; left: -4px; top: -4px; padding: 2px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; background: #fff; border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,.08);
+    }
+    .folder-name { font-weight: 700; font-size: 14.5px; margin-bottom: 3px; word-break: break-word; }
+    .folder-meta { font-size: 12px; color: var(--muted); }
+
+    /* Vault Table & Settings */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; margin-bottom: 18px;
+    }
+    .panel h3 { margin: 0 0 8px; font-size: 17px; }
+    .muted { color: var(--muted); font-size: 13.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 14px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .pill-locked { background: #ffedd5; color: #c2410c; }
+    .pill-open { background: #dcfce7; color: #15803d; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: var(--muted); }
+    .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; font-size: 13.5px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,.45); backdrop-filter: blur(3px);
+      display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 640px; max-height: 90vh;
+      overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,.22);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .report-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
+      background: var(--bg);
+    }
+    .color-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 999px; cursor: pointer; border: 2px solid transparent;
+    }
+    .swatch.selected { border-color: #111827; transform: scale(1.12); }
+
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; background: #111827; color: #fff;
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 150;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">MASTER ADMIN</span>
+        <span class="brand-title">Repo Auditor Studio</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="storage-pill" id="storagePill">Memuat info storage...</span>
+        <button class="btn btn-accent btn-sm" type="button" onclick="buildPortal()">Build Portal Publik</button>
+        <a class="btn btn-sm" id="previewPortalLink" href="/portal/" target="_blank" style="text-decoration:none;display:none;">Preview Portal ↗</a>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('workspace', this)">Workspace & Audit Baru</button>
+      <button class="tab-btn" onclick="switchTab('vault', this)">Master Password Vault</button>
+      <button class="tab-btn" onclick="switchTab('settings', this)">Publish, Storage & Cloud Sync</button>
+    </nav>
+
+    <!-- TAB 1: WORKSPACE & SINGLE INPUT AUDIT BAR -->
+    <section id="tab-workspace">
+      <div class="audit-bar-card">
+        <div class="input-row">
+          <input
+            type="text"
+            id="targetInput"
+            class="main-input"
+            placeholder="Tempel link repo GitHub (https://github.com/user/repo) atau path folder lokal..."
+          />
+          <button class="btn btn-primary" type="button" id="auditBtn" onclick="runAudit()">Audit Sekarang</button>
+          <button class="btn" type="button" onclick="copyAntigravityPrompt()">Salin Prompt Antigravity (Gratis AI)</button>
+        </div>
+        <div class="opt-row">
+          <span>Mode:</span>
+          <select id="modeSelect">
+            <option value="quick">Quick Scan Lokal (100% Gratis & Instan)</option>
+            <option value="gemini">Deep AI — Gemini (BYOK Key)</option>
+            <option value="openai">Deep AI — OpenAI (BYOK Key)</option>
+          </select>
+          <input type="text" id="customNameInput" placeholder="Nama folder (opsional)" style="width:170px;" />
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="lockNewCheck" onchange="toggleNewPwField()" /> Kunci dengan password
+          </label>
+          <input type="text" id="newPwInput" placeholder="Kosong = auto generate" class="hidden" style="width:165px;" />
+        </div>
+        <div class="status-line hidden" id="auditStatus"></div>
+      </div>
+
+      <div class="workspace-card">
+        <div class="ws-head">
+          <strong style="font-size:16px;" id="wsTitleHeading">Workspace</strong>
+          <input type="text" class="search-input" id="wsSearch" placeholder="Cari folder proyek..." oninput="renderGrid()" />
+        </div>
+        <div class="folder-grid" id="folderGrid"></div>
+        <div class="muted hidden" id="emptyGrid" style="text-align:center;padding:60px 10px;">
+          Belum ada proyek yang diaudit. Tempel link GitHub atau path folder lokal di kotak atas untuk memulai!
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MASTER PASSWORD VAULT -->
+    <section id="tab-vault" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3>Master Password Vault (Khusus Lokal)</h3>
+            <p class="muted" style="margin:0;">Lihat semua password folder proyekmu di sini dan ubah gembok (Terkunci ↔ Terbuka) kapan saja. Password asli tidak pernah bocor ke portal publik.</p>
+          </div>
+          <button class="btn btn-sm" type="button" onclick="toggleShowAllPw()" id="showAllPwBtn">Tampilkan Semua PW</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Folder Proyek</th>
+              <th>Status Gembok</th>
+              <th>Password Folder</th>
+              <th>Item</th>
+              <th>Aksi Cepat</th>
+            </tr>
+          </thead>
+          <tbody id="vaultBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: PUBLISH, STORAGE & CLOUD SYNC -->
+    <section id="tab-settings" class="hidden">
+      <div class="panel">
+        <h3>1. Portal Publik 24 Jam (Vercel / Netlify / GitHub Pages)</h3>
+        <p class="muted">
+          Klik <strong>Build Portal Publik</strong> untuk menghasilkan folder <code>dist_portal/</code>. Folder yang kamu kunci otomatis dienkripsi <strong>AES-256-GCM</strong>; folder yang terbuka langsung bisa diakses. Upload <code>dist_portal/</code> ke Vercel/Netlify agar Workspace-mu nyala 24 jam walau laptop dimatikan!
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn btn-accent" type="button" onclick="buildPortal()">Build Portal Siap Deploy (dist_portal/)</button>
+          <a class="btn" href="/portal/" target="_blank" style="text-decoration:none;">Preview Portal di Browser ↗</a>
+        </div>
+        <div class="status-line hidden" id="publishStatus"></div>
+      </div>
+
+      <div class="panel">
+        <h3>2. Pengaturan Umum, BYOK AI Key & Opsional Cloud Database (Supabase)</h3>
+        <p class="muted">
+          Default penyimpanan memakai <strong>SQLite + kompresi zlib</strong> (sangat kecil, ~15–25 KB/laporan, 0% RAM saat ditutup).
+          Jika ingin memindahkan riwayat ke Cloud Database gratis (<strong>Supabase</strong>), jalankan file <code>supabase_schema.sql</code> di Supabase lalu isi URL & Service Key di bawah.
+        </p>
+        <div class="form-grid">
+          <div class="field">
+            <label>Judul Workspace Portal</label>
+            <input type="text" id="setWsTitle" placeholder="Workspace" />
+          </div>
+          <div class="field">
+            <label>Gemini API Key (Opsional BYOK) <span id="gemSetTag"></span></label>
+            <input type="password" id="setGeminiKey" placeholder="Biarkan kosong jika pakai Antigravity" />
+          </div>
+          <div class="field">
+            <label>OpenAI API Key (Opsional BYOK) <span id="oaiSetTag"></span></label>
+            <input type="password" id="setOpenaiKey" placeholder="Opsional" />
+          </div>
+          <div class="field">
+            <label>Supabase Project URL (Opsional Cloud DB)</label>
+            <input type="text" id="setSupaUrl" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div class="field">
+            <label>Supabase Service Role Key <span id="supaSetTag"></span></label>
+            <input type="password" id="setSupaKey" placeholder="sb_secret_... / service_role key" />
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button class="btn btn-primary" type="button" onclick="saveSettings()">Simpan Pengaturan</button>
+          <button class="btn" type="button" onclick="syncCloud('push')">Push ke Supabase Cloud</button>
+          <button class="btn" type="button" onclick="syncCloud('pull')">Pull dari Supabase Cloud</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>3. Kesehatan Storage Lokal</h3>
+        <p class="muted" id="storageDetailText"></p>
+        <button class="btn btn-danger btn-sm" type="button" onclick="clearAllReports()">Kosongkan Semua Isi Laporan Lokal (Setelah Push Cloud)</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Folder Detail & Master Admin Control Modal -->
+  <div class="modal-backdrop hidden" id="folderModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 style="margin:0;" id="fmTitle">Kelola Folder</h3>
+        <button class="btn btn-sm" type="button" onclick="closeFolderModal()">Tutup</button>
+      </div>
+
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <label style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="fmLockToggle" onchange="onFmLockToggle()" />
+            Kunci folder ini dengan password di Portal Publik
+          </label>
+          <span class="pill" id="fmLockPill"></span>
+        </div>
+
+        <div id="fmPwSection" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input type="text" id="fmPwInput" placeholder="Password folder..." style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;" />
+          <button class="btn btn-sm" type="button" onclick="genFmPassword()">Acak PW</button>
+          <button class="btn btn-sm" type="button" onclick="copyText(document.getElementById('fmPwInput').value, 'Password disalin!')">Salin</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div class="color-swatches" id="fmColors"></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary btn-sm" type="button" onclick="saveFolderModal()">Simpan Perubahan</button>
+            <button class="btn btn-danger btn-sm" type="button" onclick="deleteActiveProject()">Hapus Proyek</button>
+          </div>
+        </div>
+      </div>
+
+      <h4 style="margin:0 0 10px;">Daftar Laporan Audit di Folder Ini</h4>
+      <div id="fmReports"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    let STATE = { projects: [], colors: {}, storage: {}, settings: {} };
+    let showAllPw = false;
+    let activeProjectId = null;
+    let selectedModalColor = "blue";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function copyText(txt, msg = "Disalin!") {
+      if (!txt) return showToast("Belum ada teks untuk disalin.");
+      navigator.clipboard.writeText(txt).then(() => showToast(msg));
+    }
+
+    function switchTab(name, btn) {
+      ["workspace", "vault", "settings"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function toggleNewPwField() {
+      document.getElementById("newPwInput").classList.toggle("hidden", !document.getElementById("lockNewCheck").checked);
+    }
+
+    function folderSvg(hex, dark) {
+      return `
+        <svg class="folder-svg" viewBox="0 0 120 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 16C8 10.477 12.477 6 18 6H43.5C47.06 6 50.36 7.89 52.16 10.96L55.5 16.6H102C107.523 16.6 112 21.077 112 26.6V76C112 81.523 107.523 86 102 86H18C12.477 86 8 81.523 8 76V16Z" fill="${dark}"/>
+          <rect x="8" y="22" width="104" height="64" rx="10" fill="${hex}"/>
+        </svg>
+      `;
+    }
+
+    function lockBadgeSvg() {
+      return `
+        <div class="lock-badge" title="Folder terkunci password">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+      `;
+    }
+
+    async function loadState() {
+      const resp = await fetch("/api/state");
+      STATE = await resp.json();
+      const st = STATE.storage;
+      document.getElementById("storagePill").textContent =
+        `DB Lokal: ${st.db_kb} KB · ${st.project_count} folder · Hemat ${st.compression_saved_pct}%`;
+      document.getElementById("storageDetailText").textContent =
+        `File SQLite (${st.db_path}) saat ini hanya berukuran ${st.db_kb} KB untuk ${st.project_count} proyek dan ${st.report_count} laporan (HTML mentah ${st.raw_html_kb} KB dikompresi jadi ${st.compressed_kb} KB).`;
+
+      document.getElementById("previewPortalLink").style.display = STATE.portal_built ? "" : "none";
+      document.getElementById("wsTitleHeading").textContent = STATE.settings.workspace_title || "Workspace";
+      document.getElementById("setWsTitle").value = STATE.settings.workspace_title || "Workspace";
+      document.getElementById("setSupaUrl").value = STATE.settings.supabase_url || "";
+      document.getElementById("gemSetTag").textContent = STATE.settings.gemini_api_key_set ? "(Sudah tersimpan ✓)" : "";
+      document.getElementById("oaiSetTag").textContent = STATE.settings.openai_api_key_set ? "(Sudah tersimpan ✓)" : "";
+      document.getElementById("supaSetTag").textContent = STATE.settings.supabase_key_set ? "(Sudah tersimpan ✓)" : "";
+
+      renderGrid();
+      renderVault();
+      if (activeProjectId !== null) {
+        const stillExists = STATE.projects.find(p => p.id === activeProjectId);
+        if (stillExists) populateFolderModal(stillExists);
+        else closeFolderModal();
+      }
+    }
+
+    function renderGrid() {
+      const q = document.getElementById("wsSearch").value.trim().toLowerCase();
+      const grid = document.getElementById("folderGrid");
+      const empty = document.getElementById("emptyGrid");
+      const list = STATE.projects.filter(p => !q || p.name.toLowerCase().includes(q));
+      grid.innerHTML = "";
+      if (!list.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      list.forEach(p => {
+        const c = STATE.colors[p.color] || { hex: "#1A6DF5", dark: "#1557C0" };
+        const tile = document.createElement("div");
+        tile.className = "folder-tile";
+        tile.onclick = () => openFolderModal(p.id);
+        const scoreTag = p.latest_score !== null ? `<div class="score-dot">${p.latest_score} (${p.latest_grade})</div>` : "";
+        tile.innerHTML = `
+          <div class="folder-icon-wrap">
+            ${folderSvg(c.hex, c.dark)}
+            ${scoreTag}
+            ${p.is_locked ? lockBadgeSvg() : ""}
+          </div>
+          <div class="folder-name"></div>
+          <div class="folder-meta">${p.item_count} item · ${p.is_locked ? "Terkunci" : "Terbuka"}</div>
+        `;
+        tile.querySelector(".folder-name").textContent = p.name;
+        grid.appendChild(tile);
+      });
+    }
+
+    function renderVault() {
+      const tbody = document.getElementById("vaultBody");
+      tbody.innerHTML = "";
+      if (!STATE.projects.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px;">Belum ada proyek di workspace.</td></tr>';
+        return;
+      }
+      STATE.projects.forEach(p => {
+        const tr = document.createElement("tr");
+        const pwDisplay = p.password
+          ? (showAllPw ? p.password : "•".repeat(Math.min(12, p.password.length)))
+          : "(belum diatur)";
+        tr.innerHTML = `
+          <td><strong></strong><div class="muted" style="font-size:11.5px;"></div></td>
+          <td><span class="pill ${p.is_locked ? 'pill-locked' : 'pill-open'}">${p.is_locked ? 'Terkunci' : 'Terbuka'}</span></td>
+          <td><code style="font-size:13px;"></code></td>
+          <td>${p.item_count} item</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm" type="button" data-act="toggle">${p.is_locked ? "Buka Kunci" : "Kunci"}</button>
+            <button class="btn btn-sm" type="button" data-act="copy">Salin PW</button>
+            <button class="btn btn-sm" type="button" data-act="edit">Kelola</button>
+          </td>
+        `;
+        tr.querySelector("strong").textContent = p.name;
+        tr.querySelector("div.muted").textContent = p.repo_url || "";
+        tr.querySelector("code").textContent = pwDisplay;
+        tr.querySelector('[data-act="toggle"]').onclick = () => quickToggleLock(p);
+        tr.querySelector('[data-act="copy"]').onclick = () => copyText(p.password, `Password "${p.name}" disalin!`);
+        tr.querySelector('[data-act="edit"]').onclick = () => openFolderModal(p.id);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleShowAllPw() {
+      showAllPw = !showAllPw;
+      document.getElementById("showAllPwBtn").textContent = showAllPw ? "Sembunyikan Semua PW" : "Tampilkan Semua PW";
+      renderVault();
+    }
+
+    async function quickToggleLock(proj) {
+      await fetch(`/api/projects/${proj.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_locked: !proj.is_locked }),
+      });
+      showToast(`Status gembok "${proj.name}" diubah. Jangan lupa Build Portal ulang untuk update publik.`);
+      await loadState();
+    }
+
+    async function runAudit() {
+      const target = document.getElementById("targetInput").value.trim();
+      if (!target) return showToast("Tempel URL GitHub atau path folder lokal dulu!");
+      const btn = document.getElementById("auditBtn");
+      const st = document.getElementById("auditStatus");
+      btn.disabled = true;
+      btn.textContent = "Sedang memindai...";
+      st.classList.remove("hidden");
+      st.style.color = "var(--accent)";
+      st.textContent = "Memindai repositori (jika URL GitHub, clone tipis dilakukan sementara lalu otomatis dihapus)...";
+
+      try {
+        const resp = await fetch("/api/audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target,
+            project_name: document.getElementById("customNameInput").value.trim(),
+            mode: document.getElementById("modeSelect").value,
+            set_lock_on_create: document.getElementById("lockNewCheck").checked,
+            is_locked: document.getElementById("lockNewCheck").checked,
+            password: document.getElementById("newPwInput").value.trim(),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Audit gagal.");
+        st.style.color = "var(--good)";
+        st.textContent = `Selesai! Skor ${data.score}/100 (Grade ${data.grade}) · ${data.total_findings} temuan.${data.was_temp_cleaned ? " Folder clone sementara sudah otomatis dihapus (0 byte tersisa)." : ""}`;
+        document.getElementById("targetInput").value = "";
+        document.getElementById("customNameInput").value = "";
+        await loadState();
+        openFolderModal(data.project_id);
+      } catch (err) {
+        st.style.color = "var(--danger)";
+        st.textContent = "Gagal: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Audit Sekarang";
+      }
+    }
+
+    function copyAntigravityPrompt() {
+      const target = document.getElementById("targetInput").value.trim() || "<TEMPEL_LINK_GITHUB_ATAU_PATH_REPO>";
+      const prompt = `Audit repositori ${target} menggunakan skill repo-auditor secara mendalam (multi-agent), sertakan Batas Deteksi & Checklist Tes Mandiri, dan simpan otomatis hasilnya ke Workspace Dashboard lokal saya.`;
+      copyText(prompt, "Prompt Antigravity disalin! Tempel langsung di chat Antigravity.");
+    }
+
+    function openFolderModal(pid) {
+      const proj = STATE.projects.find(p => p.id === pid);
+      if (!proj) return;
+      activeProjectId = pid;
+      populateFolderModal(proj);
+      document.getElementById("folderModal").classList.remove("hidden");
+    }
+
+    function populateFolderModal(proj) {
+      document.getElementById("fmTitle").textContent = `Folder: ${proj.name}`;
+      document.getElementById("fmLockToggle").checked = !!proj.is_locked;
+      document.getElementById("fmPwInput").value = proj.password || "";
+      selectedModalColor = proj.color || "blue";
+      onFmLockToggle();
+
+      const swatches = document.getElementById("fmColors");
+      swatches.innerHTML = "";
+      Object.entries(STATE.colors).forEach(([key, info]) => {
+        const s = document.createElement("div");
+        s.className = "swatch" + (key === selectedModalColor ? " selected" : "");
+        s.style.background = info.hex;
+        s.title = info.label;
+        s.onclick = () => {
+          selectedModalColor = key;
+          swatches.querySelectorAll(".swatch").forEach(el => el.classList.remove("selected"));
+          s.classList.add("selected");
+        };
+        swatches.appendChild(s);
+      });
+
+      const repWrap = document.getElementById("fmReports");
+      repWrap.innerHTML = "";
+      const reps = proj.reports || [];
+      if (!reps.length) {
+        repWrap.innerHTML = '<p class="muted">Belum ada laporan di folder ini.</p>';
+        return;
+      }
+      reps.forEach(r => {
+        const row = document.createElement("div");
+        row.className = "report-row";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:700;font-size:14px;"></div>
+            <div class="muted" style="font-size:12px;">Skor ${r.score}/100 (Grade ${r.grade}) · ${r.created_at} · ${(r.compressed_bytes / 1024).toFixed(1)} KB</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <a class="btn btn-primary btn-sm" href="/api/reports/${r.id}/html" target="_blank" style="text-decoration:none;">Buka Laporan</a>
+            <button class="btn btn-danger btn-sm" type="button">Hapus</button>
+          </div>
+        `;
+        row.querySelector("div > div").textContent = r.title;
+        row.querySelector("button").onclick = () => deleteReport(r.id);
+        repWrap.appendChild(row);
+      });
+    }
+
+    function onFmLockToggle() {
+      const locked = document.getElementById("fmLockToggle").checked;
+      const pill = document.getElementById("fmLockPill");
+      pill.textContent = locked ? "Terkunci (AES-256-GCM)" : "Terbuka (Publik)";
+      pill.className = "pill " + (locked ? "pill-locked" : "pill-open");
+      document.getElementById("fmPwSection").style.opacity = locked ? "1" : "0.55";
+    }
+
+    async function genFmPassword() {
+      const resp = await fetch("/api/generate-password");
+      const data = await resp.json();
+      document.getElementById("fmPwInput").value = data.password;
+    }
+
+    async function saveFolderModal() {
+      if (activeProjectId === null) return;
+      const is_locked = document.getElementById("fmLockToggle").checked;
+      const password = document.getElementById("fmPwInput").value.trim();
+      await fetch(`/api/projects/${activeProjectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_locked, password, color: selectedModalColor }),
+      });
+      showToast("Pengaturan folder disimpan!");
+      await loadState();
+    }
+
+    async function deleteActiveProject() {
+      if (activeProjectId === null) return;
+      if (!confirm("Yakin hapus proyek ini beserta seluruh laporan auditnya? Ruang disk SQLite akan otomatis dibersihkan.")) return;
+      await fetch(`/api/projects/${activeProjectId}`, { method: "DELETE" });
+      activeProjectId = null;
+      closeFolderModal();
+      showToast("Proyek dihapus & disk dibersihkan!");
+      await loadState();
+    }
+
+    async function deleteReport(rid) {
+      if (!confirm("Hapus laporan audit ini?")) return;
+      await fetch(`/api/reports/${rid}`, { method: "DELETE" });
+      showToast("Laporan dihapus!");
+      await loadState();
+    }
+
+    function closeFolderModal() {
+      activeProjectId = null;
+      document.getElementById("folderModal").classList.add("hidden");
+    }
+
+    async function buildPortal() {
+      const st = document.getElementById("publishStatus");
+      st.classList.remove("hidden");
+      st.style.color = "var(--accent)";
+      st.textContent = "Membangun portal statis & mengenkripsi folder terkunci...";
+      try {
+        const resp = await fetch("/api/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Gagal build portal.");
+        st.style.color = "var(--good)";
+        st.textContent = `Portal siap deploy di ${data.out_dir} (${data.locked_folders} folder terkunci AES-256-GCM, ${data.open_folders} folder terbuka).`;
+        showToast("Portal publik berhasil di-build!");
+        await loadState();
+      } catch (err) {
+        st.style.color = "var(--danger)";
+        st.textContent = "Gagal: " + err.message;
+      }
+    }
+
+    async function saveSettings() {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspace_title: document.getElementById("setWsTitle").value.trim() || "Workspace",
+          gemini_api_key: document.getElementById("setGeminiKey").value.trim(),
+          openai_api_key: document.getElementById("setOpenaiKey").value.trim(),
+          supabase_url: document.getElementById("setSupaUrl").value.trim(),
+          supabase_key: document.getElementById("setSupaKey").value.trim(),
+        }),
+      });
+      document.getElementById("setGeminiKey").value = "";
+      document.getElementById("setOpenaiKey").value = "";
+      document.getElementById("setSupaKey").value = "";
+      showToast("Pengaturan tersimpan!");
+      await loadState();
+    }
+
+    async function syncCloud(direction) {
+      try {
+        const resp = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ direction }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Sync gagal.");
+        showToast(direction === "push"
+          ? `Push sukses: ${data.pushed_projects} proyek, ${data.pushed_reports} laporan ke Supabase!`
+          : `Pull sukses: ${data.pulled_projects} proyek, ${data.pulled_reports} laporan dari Supabase!`);
+        await loadState();
+      } catch (err) {
+        showToast("Sync gagal: " + err.message);
+      }
+    }
+
+    async function clearAllReports() {
+      if (!confirm("Hapus seluruh isi HTML laporan dari SQLite lokal? (Pastikan sudah Push ke Supabase atau tidak dibutuhkan lagi)")) return;
+      const resp = await fetch("/api/storage/clear-reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const data = await resp.json();
+      showToast(`${data.deleted_reports} laporan dibersihkan dari disk lokal.`);
+      await loadState();
+    }
+
+    loadState();
+  </script>
+</body>
+</html>

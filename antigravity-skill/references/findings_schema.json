@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RepoAuditorAIFindings",
+  "type": "object",
+  "required": ["audit_mode", "executive_summary", "findings"],
+  "properties": {
+    "audit_mode": {
+      "type": "string",
+      "description": "Use 'antigravity' when produced by Antigravity subagents."
+    },
+    "executive_summary": {
+      "type": "string",
+      "description": "2-4 sentences in friendly Indonesian summarizing repo health and top priorities."
+    },
+    "strengths": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "dismissed_deterministic_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of DET-XXXXXXXX IDs confirmed as false positives after reading the source file."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["domain", "severity", "priority", "title", "file", "line", "why_it_matters", "fix_recommendation"],
+        "properties": {
+          "id": { "type": "string" },
+          "rule_id": { "type": "string" },
+          "domain": { "type": "string", "enum": ["security", "logic", "database", "frontend"] },
+          "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low", "Info"] },
+          "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+          "title": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "snippet": { "type": "string" },
+          "why_it_matters": { "type": "string" },
+          "fix_recommendation": { "type": "string" },
+          "fix_code": { "type": "string" }
+        }
+      }
+    },
+    "extra_manual_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["category", "title", "steps", "expected"],
+        "properties": {
+          "id": { "type": "string" },
+          "category": { "type": "string" },
+          "title": { "type": "string" },
+          "steps": { "type": "string" },
+          "expected": { "type": "string" },
+          "triggered_by": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

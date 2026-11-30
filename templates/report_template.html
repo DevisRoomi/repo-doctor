@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Audit — {{PROJECT_NAME}}</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --good: #059669;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 4px 16px rgba(15, 23, 42, .04);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #1f2937;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #60a5fa;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --shadow: 0 4px 20px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .brand { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .top-actions { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .hero {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 28px; box-shadow: var(--shadow); display: grid; grid-template-columns: 1fr 220px; gap: 24px;
+      align-items: center; margin-bottom: 22px;
+    }
+    @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+    .hero h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
+    .hero-meta { color: var(--muted); font-size: 13px; margin-bottom: 14px; word-break: break-all; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .chip {
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .chip-primary { background: rgba(37,99,235,.1); color: var(--primary); border-color: rgba(37,99,235,.25); }
+    .summary-text { font-size: 15px; margin: 0 0 12px; }
+    .strengths { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+
+    .score-ring {
+      text-align: center; padding: 20px; border-radius: var(--radius); background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .score-big { font-size: 54px; font-weight: 800; line-height: 1; }
+    .score-big.good, .domain-score.good { color: var(--good); }
+    .score-big.warn, .domain-score.warn { color: var(--warn); }
+    .score-big.bad, .domain-score.bad { color: var(--bad); }
+    .grade-pill {
+      display: inline-block; margin-top: 10px; padding: 4px 14px; border-radius: 999px;
+      font-weight: 700; font-size: 14px; background: var(--surface); border: 1px solid var(--border);
+    }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    @media (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .grid-4 { grid-template-columns: 1fr; } }
+
+    .domain-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; box-shadow: var(--shadow);
+    }
+    .domain-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .domain-name { font-size: 13px; font-weight: 700; }
+    .domain-weight { font-size: 11px; color: var(--muted); }
+    .domain-score-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+    .domain-score { font-size: 28px; font-weight: 800; }
+    .domain-max { font-size: 12px; color: var(--muted); }
+    .progress-track { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-bottom: 8px; }
+    .progress-fill { height: 100%; border-radius: 99px; }
+    .progress-fill.good { background: var(--good); }
+    .progress-fill.warn { background: var(--warn); }
+    .progress-fill.bad { background: var(--bad); }
+    .domain-meta { font-size: 12px; color: var(--muted); }
+
+    .prio-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;
+    }
+    @media (max-width: 720px) { .prio-strip { grid-template-columns: repeat(2, 1fr); } }
+    .prio-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; cursor: pointer; transition: transform .12s ease, border-color .12s ease;
+    }
+    .prio-box:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .prio-box .num { font-size: 24px; font-weight: 800; }
+    .prio-box .lbl { font-size: 12px; color: var(--muted); }
+
+    .section-title { font-size: 20px; margin: 32px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; background: var(--surface);
+      border: 1px solid var(--border); padding: 14px; border-radius: var(--radius); margin-bottom: 16px;
+    }
+    .filter-bar input, .filter-bar select {
+      padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 13px;
+    }
+    .filter-bar input { flex: 1; min-width: 200px; }
+
+    .finding-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .finding-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .prio-p0, .sev-critical { background: #fee2e2; color: #b91c1c; }
+    .prio-p1, .sev-high { background: #ffedd5; color: #c2410c; }
+    .prio-p2, .sev-medium { background: #fef3c7; color: #a16207; }
+    .prio-p3, .sev-low { background: #e0f2fe; color: #0369a1; }
+    .sev-info, .badge-neutral { background: var(--surface-2); color: var(--text); }
+    .badge-src { background: rgba(37,99,235,.1); color: var(--primary); }
+    .finding-id { font-size: 12px; color: var(--muted); font-family: monospace; }
+    .finding-title { margin: 0 0 6px; font-size: 17px; }
+    .finding-loc { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .finding-loc code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; color: var(--text); }
+    .explain-box {
+      background: rgba(245, 158, 11, .08); border-left: 3px solid var(--warn);
+      padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px;
+    }
+    .explain-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; color: var(--warn); }
+    .explain-box p { margin: 0; }
+    .fix-text { font-size: 14px; margin: 10px 0; }
+
+    .code-box { margin: 10px 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+    .code-label {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #1e293b; color: #cbd5e1; font-size: 12px; padding: 6px 12px; font-weight: 600;
+    }
+    .code-box pre { margin: 0; padding: 12px; background: var(--code-bg); color: var(--code-text); overflow-x: auto; font-size: 12.5px; }
+    .btn-copy {
+      background: rgba(255,255,255,.12); color: #fff; border: none; border-radius: 6px;
+      padding: 4px 10px; font-size: 11px; cursor: pointer; font-weight: 600;
+    }
+    .btn-copy:hover { background: rgba(255,255,255,.24); }
+
+    /* Manual QA & Audit Limitations Section */
+    .qa-section {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; box-shadow: var(--shadow); margin-top: 28px;
+    }
+    .qa-banner {
+      background: rgba(37, 99, 235, .07); border: 1px solid rgba(37, 99, 235, .2);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 14px;
+    }
+    .limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .limit-card { background: var(--surface-2); border-radius: 10px; padding: 14px; }
+    .limit-card h4 { margin: 0 0 6px; font-size: 14px; }
+    .limit-card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    .qa-progress-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .qa-item {
+      display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px; cursor: pointer; background: var(--bg);
+    }
+    .qa-item.checked { opacity: .65; border-color: var(--good); }
+    .qa-item.checked .qa-title { text-decoration: line-through; }
+    .qa-checkbox { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--good); cursor: pointer; }
+    .qa-body { flex: 1; }
+    .qa-top { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+    .qa-title { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    .qa-detail { font-size: 13.5px; margin-bottom: 4px; }
+    .qa-trigger { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .appendix {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; margin-top: 24px; box-shadow: var(--shadow);
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .data-table th, .data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    .data-table th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 13.5px; }
+    .test-log { background: var(--code-bg); color: var(--code-text); padding: 12px; border-radius: 10px; overflow-x: auto; font-size: 12px; }
+    .empty-state { background: var(--surface); border: 1px dashed var(--good); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--good); font-weight: 600; }
+
+    @media print {
+      .topbar, .filter-bar, .btn-copy { display: none !important; }
+      body { background: #fff; color: #000; }
+      .hero, .domain-card, .finding-card, .qa-section, .appendix { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">Repo Auditor Studio · Laporan Audit Kode</div>
+      <div class="top-actions">
+        <button class="btn" type="button" onclick="toggleTheme()">Mode Gelap / Terang</button>
+        <button class="btn" type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+      </div>
+    </div>
+
+    <section class="hero">
+      <div>
+        <h1>{{PROJECT_NAME}}</h1>
+        <div class="hero-meta">{{REPO_URL}} · Diaudit pada {{SCANNED_AT}} · {{AUDIT_MODE}}</div>
+        <div class="chips">{{STACK_BADGES}}</div>
+        <p class="summary-text">{{EXEC_SUMMARY}}</p>
+        <ul class="strengths">{{STRENGTHS_HTML}}</ul>
+      </div>
+      <div class="score-ring">
+        <div class="score-big {{SCORE_CLASS}}">{{OVERALL_SCORE}}</div>
+        <div class="muted">Skor Kesehatan / 100</div>
+        <div class="grade-pill">Grade {{OVERALL_GRADE}}</div>
+      </div>
+    </section>
+
+    <section class="grid-4">
+      {{DOMAIN_CARDS_HTML}}
+    </section>
+
+    <section class="prio-strip">
+      <div class="prio-box" onclick="quickFilterPriority('P0')">
+        <div class="num" style="color:var(--bad)">{{P0_COUNT}}</div>
+        <div class="lbl"><strong>P0 Darurat</strong> · Wajib fix sebelum deploy</div>
+      </div>
+      <div class="prio-box" onclick="quickFilterPriority('P1')">
+        <div class="num" style="color:#ea580c">{{P1_COUNT}}</div>
+        <div class="lbl"><strong>P1 Penting</strong> · Bereskan minggu ini</div>
+      </div>
+      <div class="prio-box" onclick="quickFilterPriority('P2')">
+        <div class="num" style="color:var(--warn)">{{P2_COUNT}}</div>
+        <div class="lbl"><strong>P2 Bertahap</strong> · Perbaikan kualitas</div>
+      </div>
+      <div class="prio-box" onclick="quickFilterPriority('P3')">
+        <div class="num" style="color:var(--primary)">{{P3_COUNT}}</div>
+        <div class="lbl"><strong>P3 Opsional</strong> · Polish & kerapian</div>
+      </div>
+    </section>
+
+    <h2 class="section-title">
+      <span>Daftar Temuan & Solusi ({{TOTAL_FINDINGS}})</span>
+      <span class="muted" id="visibleCount" style="font-size:13px;font-weight:500;"></span>
+    </h2>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="Cari temuan, nama file, atau kata kunci..." oninput="applyFilters()" />
+      <select id="prioFilter" onchange="applyFilters()">
+        <option value="">Semua Prioritas</option>
+        <option value="P0">P0 (Darurat)</option>
+        <option value="P1">P1 (Penting)</option>
+        <option value="P2">P2 (Bertahap)</option>
+        <option value="P3">P3 (Opsional)</option>
+      </select>
+      <select id="sevFilter" onchange="applyFilters()">
+        <option value="">Semua Severity</option>
+        <option value="Critical">Critical</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+        <option value="Low">Low</option>
+      </select>
+      <select id="domFilter" onchange="applyFilters()">
+        <option value="">Semua Domain</option>
+        <option value="security">Keamanan & Auth</option>
+        <option value="logic">Logika & Kualitas</option>
+        <option value="database">Database & Performa</option>
+        <option value="frontend">Frontend & Produksi</option>
+      </select>
+      <button class="btn" type="button" onclick="resetFilters()">Reset</button>
+    </div>
+
+    <section id="findingsList">
+      {{FINDINGS_HTML}}
+    </section>
+
+    <section class="qa-section">
+      <h2 style="margin-top:0">Batas Deteksi & Checklist Tes Mandiri (Wajib Dicoba Pemilik Repo)</h2>
+      <div class="qa-banner">
+        <strong>Transparansi Alat Audit:</strong> Tidak ada alat otomatis atau AI yang bisa menangkap 100% bug tanpa menjalankan aplikasi di dunia nyata.
+        Di bawah ini adalah daftar hal yang <strong>tidak bisa dideteksi alat ini</strong>, diikuti checklist tes manual khusus untuk fitur yang terdeteksi di repositorimu.
+      </div>
+
+      <h3 style="font-size:16px;margin-bottom:10px;">1. Apa yang Belum Bisa Dilacak Otomatis?</h3>
+      <div class="limit-grid">
+        {{LIMITATIONS_HTML}}
+      </div>
+
+      <h3 style="font-size:16px;margin-bottom:10px;">2. Checklist Tes Mandiri Khusus Repo Ini</h3>
+      <div class="qa-progress-head">
+        <span>Progres Tes Mandiri (tersimpan otomatis di browser ini)</span>
+        <span id="qaProgressText">0 / {{CHECKLIST_TOTAL}} selesai</span>
+      </div>
+      <div class="progress-track" style="margin-bottom:16px;"><div class="progress-fill good" id="qaProgressBar" style="width:0%"></div></div>
+      <div id="qaChecklist">
+        {{CHECKLIST_HTML}}
+      </div>
+    </section>
+
+    <section class="appendix">
+      <h2 style="margin-top:0">Lampiran Fakta Objektif</h2>
+      <p class="muted">Total file dipindai: <strong>{{TOTAL_FILES}}</strong> · Perkiraan baris kode: <strong>{{TOTAL_LOC}}</strong></p>
+      <div class="chips">{{LANG_CHIPS}}</div>
+
+      <h3>Audit Kerentanan Library (Composer / npm)</h3>
+      {{VULNS_HTML}}
+
+      <h3>Deteksi Aset Media Besar</h3>
+      {{ASSETS_HTML}}
+
+      <h3>Hasil Automated Test Suite</h3>
+      <p class="muted">{{TEST_STATUS}}</p>
+      {{TEST_TAIL}}
+    </section>
+  </div>
+
+  <script>
+    const QA_KEY = {{QA_STORAGE_KEY}};
+    const QA_TOTAL = {{CHECKLIST_TOTAL}};
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.setAttribute("data-theme", root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    }
+
+    function quickFilterPriority(p) {
+      document.getElementById("prioFilter").value = p;
+      applyFilters();
+      document.getElementById("findingsList").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("prioFilter").value = "";
+      document.getElementById("sevFilter").value = "";
+      document.getElementById("domFilter").value = "";
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const prio = document.getElementById("prioFilter").value;
+      const sev = document.getElementById("sevFilter").value;
+      const dom = document.getElementById("domFilter").value;
+      const cards = document.querySelectorAll(".finding-card");
+      let shown = 0;
+      cards.forEach(c => {
+        const ok =
+          (!q || c.dataset.search.includes(q)) &&
+          (!prio || c.dataset.priority === prio) &&
+          (!sev || c.dataset.severity === sev) &&
+          (!dom || c.dataset.domain === dom);
+        c.style.display = ok ? "" : "none";
+        if (ok) shown++;
+      });
+      document.getElementById("visibleCount").textContent = cards.length ? `Menampilkan ${shown} dari ${cards.length} temuan` : "";
+    }
+
+    function copyCode(btn) {
+      const code = btn.closest(".code-box").querySelector("code").textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "Tersalin!";
+        setTimeout(() => btn.textContent = orig, 1400);
+      });
+    }
+
+    function loadQaState() {
+      try { return JSON.parse(localStorage.getItem(QA_KEY) || "{}"); } catch { return {}; }
+    }
+
+    function updateQaProgress() {
+      const state = loadQaState();
+      const boxes = document.querySelectorAll(".qa-checkbox");
+      let done = 0;
+      boxes.forEach(cb => {
+        const checked = !!state[cb.dataset.qaId];
+        cb.checked = checked;
+        cb.closest(".qa-item").classList.toggle("checked", checked);
+        if (checked) done++;
+      });
+      const pct = QA_TOTAL > 0 ? Math.round((done / QA_TOTAL) * 100) : 0;
+      document.getElementById("qaProgressText").textContent = `${done} / ${QA_TOTAL} selesai (${pct}%)`;
+      document.getElementById("qaProgressBar").style.width = `${pct}%`;
+    }
+
+    function toggleQaCheck(cb) {
+      const state = loadQaState();
+      state[cb.dataset.qaId] = cb.checked;
+      try { localStorage.setItem(QA_KEY, JSON.stringify(state)); } catch {}
+      updateQaProgress();
+    }
+
+    applyFilters();
+    updateQaProgress();
+  </script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{WORKSPACE_TITLE}} — Audit Portal</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --subtle: #f9fafb;
+      --primary: #111827;
+      --accent: #2563eb;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    .shell { max-width: 1060px; margin: 0 auto; padding: 34px 24px 64px; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+    }
+    .title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; width: 15px; height: 15px; }
+    .search-input {
+      width: 210px; padding: 8px 12px 8px 34px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 13.5px; color: var(--text); outline: none; background: #fff;
+    }
+    .search-input:focus { border-color: #9ca3af; }
+    .btn {
+      padding: 8px 15px; border-radius: 10px; border: 1px solid var(--border); background: #fff;
+      font-size: 13.5px; font-weight: 500; color: var(--text); cursor: pointer;
+    }
+    .btn:hover { background: var(--subtle); }
+    .btn-dark { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-dark:hover { opacity: .92; background: var(--primary); }
+
+    .workspace-card {
+      border: 1px solid var(--border); border-radius: 20px; padding: 40px 36px; min-height: 440px;
+      background: var(--surface);
+    }
+    .folder-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px 28px;
+    }
+    @media (max-width: 820px) { .folder-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 460px) { .folder-grid { grid-template-columns: 1fr; } }
+
+    .folder-tile {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      cursor: pointer; padding: 14px 10px; border-radius: 14px; transition: background .15s ease, transform .15s ease;
+      user-select: none;
+    }
+    .folder-tile:hover { background: var(--subtle); transform: translateY(-2px); }
+    .folder-icon-wrap { position: relative; width: 112px; height: 86px; margin-bottom: 12px; }
+    .folder-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 10px rgba(0,0,0,.06)); }
+    .lock-badge {
+      position: absolute; right: -4px; bottom: -2px; width: 28px; height: 28px; border-radius: 999px;
+      background: #ffffff; border: 1px solid #f3f4f6; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .folder-name { font-size: 14.5px; font-weight: 600; color: var(--text); margin-bottom: 3px; word-break: break-word; }
+    .folder-count { font-size: 12.5px; color: var(--muted); }
+
+    /* Folder Detail & Report Viewer */
+    .hidden { display: none !important; }
+    .breadcrumb { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .crumb-left { display: flex; align-items: center; gap: 10px; }
+    .report-list { display: flex; flex-direction: column; gap: 12px; }
+    .report-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--subtle);
+    }
+    .report-row-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+    .report-row-meta { font-size: 12.5px; color: var(--muted); }
+    .score-pill {
+      display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: #e0f2fe; color: #0369a1; margin-right: 8px;
+    }
+
+    .viewer-shell { position: fixed; inset: 0; background: #fff; z-index: 90; display: flex; flex-direction: column; }
+    .viewer-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 20px; border-bottom: 1px solid var(--border); background: #fff;
+    }
+    .viewer-frame { flex: 1; border: none; width: 100%; height: 100%; }
+
+    /* Password Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17,24,39,.45); backdrop-filter: blur(3px);
+      display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 400px; padding: 26px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.2);
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 18px; }
+    .modal p { margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+    .modal input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; margin-bottom: 12px; outline: none;
+    }
+    .modal input:focus { border-color: var(--accent); }
+    .modal-err { color: var(--danger); font-size: 13px; margin: -4px 0 12px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #111827; color: #fff;
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 120;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    }
+    .empty { text-align: center; color: var(--muted); padding: 70px 16px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="title" id="workspaceTitle">{{WORKSPACE_TITLE}}</div>
+      <div class="header-actions">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input class="search-input" id="searchBox" type="text" placeholder="Cari..." oninput="renderFolders()" />
+        </div>
+        <button class="btn" type="button" onclick="sharePortal()">Bagikan</button>
+      </div>
+    </header>
+
+    <main class="workspace-card">
+      <div id="gridView">
+        <div class="folder-grid" id="folderGrid"></div>
+        <div class="empty hidden" id="emptyMsg">Belum ada folder hasil audit di workspace ini.</div>
+      </div>
+
+      <div id="folderDetailView" class="hidden">
+        <div class="breadcrumb">
+          <div class="crumb-left">
+            <button class="btn" type="button" onclick="backToGrid()">← Kembali</button>
+            <strong id="detailTitle" style="font-size:17px;"></strong>
+          </div>
+          <button class="btn" type="button" onclick="shareCurrentFolder()">Salin Link Folder</button>
+        </div>
+        <div class="report-list" id="reportList"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Password Unlock Modal -->
+  <div class="modal-backdrop hidden" id="pwModal">
+    <div class="modal">
+      <h3 id="pwModalTitle">Folder Terkunci</h3>
+      <p>Masukkan password untuk mendekripsi dan membuka hasil audit folder ini.</p>
+      <form onsubmit="submitPassword(event)">
+        <input type="password" id="pwInput" placeholder="Masukkan password folder..." autocomplete="off" required />
+        <div class="modal-err hidden" id="pwErr"></div>
+        <div class="modal-actions">
+          <button class="btn" type="button" onclick="closePwModal()">Batal</button>
+          <button class="btn btn-dark" type="submit" id="pwSubmitBtn">Buka Folder</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fullscreen Report Viewer -->
+  <div class="viewer-shell hidden" id="viewerShell">
+    <div class="viewer-bar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn" type="button" onclick="closeViewer()">← Tutup Laporan</button>
+        <strong id="viewerTitle" style="font-size:14.5px;"></strong>
+      </div>
+      <button class="btn" type="button" onclick="openViewerNewTab()">Buka di Tab Baru</button>
+    </div>
+    <iframe class="viewer-frame" id="viewerFrame" sandbox="allow-scripts allow-same-origin allow-modals allow-popups"></iframe>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    const MANIFEST = {{INITIAL_MANIFEST}};
+    let currentFolder = null;
+    let pendingLockedFolder = null;
+    let activeReportHtml = "";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    function folderSvg(hex, dark) {
+      return `
+        <svg class="folder-svg" viewBox="0 0 120 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 16C8 10.477 12.477 6 18 6H43.5C47.06 6 50.36 7.89 52.16 10.96L55.5 16.6H102C107.523 16.6 112 21.077 112 26.6V76C112 81.523 107.523 86 102 86H18C12.477 86 8 81.523 8 76V16Z" fill="${dark}"/>
+          <rect x="8" y="22" width="104" height="64" rx="10" fill="${hex}"/>
+        </svg>
+      `;
+    }
+
+    function lockIconSvg() {
+      return `
+        <div class="lock-badge" title="Folder dilindungi password">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+      `;
+    }
+
+    function renderFolders() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const grid = document.getElementById("folderGrid");
+      const empty = document.getElementById("emptyMsg");
+      const folders = (MANIFEST.folders || []).filter(f => !q || f.name.toLowerCase().includes(q));
+
+      grid.innerHTML = "";
+      if (!folders.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      folders.forEach(f => {
+        const tile = document.createElement("div");
+        tile.className = "folder-tile";
+        tile.onclick = () => onFolderClick(f);
+        tile.innerHTML = `
+          <div class="folder-icon-wrap">
+            ${folderSvg(f.color_hex, f.color_dark)}
+            ${f.is_locked ? lockIconSvg() : ""}
+          </div>
+          <div class="folder-name"></div>
+          <div class="folder-count">${f.item_count} item</div>
+        `;
+        tile.querySelector(".folder-name").textContent = f.name;
+        grid.appendChild(tile);
+      });
+    }
+
+    async function onFolderClick(folder) {
+      if (folder.is_locked) {
+        pendingLockedFolder = folder;
+        document.getElementById("pwModalTitle").textContent = `Buka Folder "${folder.name}"`;
+        document.getElementById("pwInput").value = "";
+        document.getElementById("pwErr").classList.add("hidden");
+        document.getElementById("pwModal").classList.remove("hidden");
+        setTimeout(() => document.getElementById("pwInput").focus(), 40);
+        return;
+      }
+      try {
+        const resp = await fetch(folder.data_file);
+        if (!resp.ok) throw new Error("Gagal memuat file folder.");
+        const bundle = await resp.json();
+        openFolderBundle(folder, bundle);
+      } catch (e) {
+        showToast("Gagal membuka folder: " + e.message);
+      }
+    }
+
+    function closePwModal() {
+      document.getElementById("pwModal").classList.add("hidden");
+      pendingLockedFolder = null;
+    }
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    async function decryptEnvelopeBrowser(envelope, password) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("Web Crypto API membutuhkan HTTPS atau localhost (bukan file://). Deploy ke Vercel/Netlify atau buka lewat server lokal.");
+      }
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+      const aesKey = await crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: b64ToBytes(envelope.salt),
+          iterations: Number(envelope.iterations || 200000),
+          hash: "SHA-256"
+        },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"]
+      );
+      const decryptedBuf = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: b64ToBytes(envelope.iv) },
+        aesKey,
+        b64ToBytes(envelope.data)
+      );
+      return new TextDecoder().decode(decryptedBuf);
+    }
+
+    async function submitPassword(e) {
+      e.preventDefault();
+      if (!pendingLockedFolder) return;
+      const pw = document.getElementById("pwInput").value;
+      const errEl = document.getElementById("pwErr");
+      const btn = document.getElementById("pwSubmitBtn");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Memeriksa...";
+      try {
+        const resp = await fetch(pendingLockedFolder.data_file);
+        if (!resp.ok) throw new Error("Data terenkripsi tidak ditemukan.");
+        const envelope = await resp.json();
+        const plainJson = await decryptEnvelopeBrowser(envelope, pw);
+        const bundle = JSON.parse(plainJson);
+        const folder = pendingLockedFolder;
+        closePwModal();
+        openFolderBundle(folder, bundle);
+      } catch (err) {
+        errEl.textContent = err.message.includes("Web Crypto")
+          ? err.message
+          : "Password salah! Silakan cek kembali password folder ini.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Buka Folder";
+      }
+    }
+
+    function openFolderBundle(folder, bundle) {
+      currentFolder = folder;
+      document.getElementById("gridView").classList.add("hidden");
+      document.getElementById("folderDetailView").classList.remove("hidden");
+      document.getElementById("detailTitle").textContent = bundle.name;
+      window.location.hash = "folder=" + encodeURIComponent(folder.slug);
+
+      const list = document.getElementById("reportList");
+      list.innerHTML = "";
+      const items = bundle.items || [];
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">Folder ini belum memiliki file laporan audit.</div>';
+        return;
+      }
+      items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "report-row";
+        row.innerHTML = `
+          <div>
+            <div class="report-row-title"></div>
+            <div class="report-row-meta">
+              <span class="score-pill">Skor ${item.score}/100 (Grade ${item.grade})</span>
+              <span>${item.created_at} · Mode: ${item.mode}</span>
+            </div>
+          </div>
+          <button class="btn btn-dark" type="button">Buka Laporan</button>
+        `;
+        row.querySelector(".report-row-title").textContent = item.title;
+        row.querySelector("button").onclick = () => openViewer(item.title, item.html);
+        list.appendChild(row);
+      });
+    }
+
+    function backToGrid() {
+      currentFolder = null;
+      document.getElementById("folderDetailView").classList.add("hidden");
+      document.getElementById("gridView").classList.remove("hidden");
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+
+    function openViewer(title, htmlStr) {
+      activeReportHtml = htmlStr;
+      document.getElementById("viewerTitle").textContent = title;
+      document.getElementById("viewerFrame").srcdoc = htmlStr;
+      document.getElementById("viewerShell").classList.remove("hidden");
+    }
+
+    function closeViewer() {
+      document.getElementById("viewerShell").classList.add("hidden");
+      document.getElementById("viewerFrame").srcdoc = "";
+    }
+
+    function openViewerNewTab() {
+      const blob = new Blob([activeReportHtml], { type: "text/html;charset=utf-8" });
+      window.open(URL.createObjectURL(blob), "_blank");
+    }
+
+    function sharePortal() {
+      navigator.clipboard.writeText(window.location.href).then(() => showToast("Link Workspace berhasil disalin!"));
+    }
+
+    function shareCurrentFolder() {
+      navigator.clipboard.writeText(window.location.href).then(() => showToast("Link folder berhasil disalin!"));
+    }
+
+    renderFolders();
+
+    // Auto-open folder from URL hash (#folder=slug)
+    const hashMatch = window.location.hash.match(/^#folder=(.+)$/);
+    if (hashMatch) {
+      const targetSlug = decodeURIComponent(hashMatch[1]);
+      const found = (MANIFEST.folders || []).find(f => f.slug === targetSlug);
+      if (found) onFolderClick(found);
+    }
+  </script>
+</body>
+</html>

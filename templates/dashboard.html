@@ -176,8 +176,10 @@
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span class="storage-pill" id="storagePill">Memuat info storage...</span>
-        <button class="btn btn-accent btn-sm" type="button" onclick="buildPortal()">Build Portal Publik</button>
-        <a class="btn btn-sm" id="previewPortalLink" href="/portal/" target="_blank" style="text-decoration:none;display:none;">Preview Portal ↗</a>
+        <button class="btn btn-sm" type="button" onclick="buildPortal(false)">Build Lokal</button>
+        <button class="btn btn-accent btn-sm" type="button" id="topDeployBtn" onclick="buildPortal(true)">Build &amp; Deploy Live</button>
+        <a class="btn btn-sm" id="livePortalLink" href="#" target="_blank" style="text-decoration:none;display:none;color:var(--good);border-color:#a7f3d0;">Portal Live ↗</a>
+        <a class="btn btn-sm" id="previewPortalLink" href="/portal/" target="_blank" style="text-decoration:none;display:none;">Preview Lokal ↗</a>
       </div>
     </header>
 
@@ -256,13 +258,45 @@
     <!-- TAB 3: PUBLISH, STORAGE & CLOUD SYNC -->
     <section id="tab-settings" class="hidden">
       <div class="panel">
-        <h3>1. Portal Publik 24 Jam (Vercel / Netlify / GitHub Pages)</h3>
+        <h3>1. Auto-Deploy Portal Publik 24 Jam (1-Klik Tanpa Drag &amp; Drop!)</h3>
         <p class="muted">
-          Klik <strong>Build Portal Publik</strong> untuk menghasilkan folder <code>dist_portal/</code>. Folder yang kamu kunci otomatis dienkripsi <strong>AES-256-GCM</strong>; folder yang terbuka langsung bisa diakses. Upload <code>dist_portal/</code> ke Vercel/Netlify agar Workspace-mu nyala 24 jam walau laptop dimatikan!
+          Atur 1x di sini agar setiap klik <strong>Build &amp; Deploy Live</strong> langsung menerbitkan folder <code>dist_portal/</code> (terenkripsi AES-256-GCM) ke link HTTPS 24 jam milikmu dalam ~3 detik!
         </p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-          <button class="btn btn-accent" type="button" onclick="buildPortal()">Build Portal Siap Deploy (dist_portal/)</button>
-          <a class="btn" href="/portal/" target="_blank" style="text-decoration:none;">Preview Portal di Browser ↗</a>
+        <div class="form-grid">
+          <div class="field">
+            <label>Metode Auto-Deploy</label>
+            <select id="setDeployProvider" onchange="onDeployProviderChange()" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:9px;font-size:13.5px;background:#fff;">
+              <option value="netlify_api">Netlify API Langsung (Tercepat ~3 detik, tanpa install CLI)</option>
+              <option value="vercel_cli">Vercel CLI (via npx vercel --prod)</option>
+              <option value="git_repo">Git Push ke Repo Portal Terpisah (GH Pages / Netlify Git)</option>
+            </select>
+          </div>
+          <div class="field" id="fNetlifySite">
+            <label>Netlify Site ID atau Domain (.netlify.app)</label>
+            <input type="text" id="setNetlifySite" placeholder="contoh: nama-portal-kamu.netlify.app" />
+          </div>
+          <div class="field" id="fNetlifyToken">
+            <label>Netlify Personal Access Token <span id="netTokenTag"></span></label>
+            <input type="password" id="setNetlifyToken" placeholder="Ambil di app.netlify.com -> User settings -> Applications" />
+          </div>
+          <div class="field hidden" id="fVercelToken">
+            <label>Vercel Token (opsional jika sudah login npx vercel) <span id="verTokenTag"></span></label>
+            <input type="password" id="setVercelToken" placeholder="Opsional" />
+          </div>
+          <div class="field hidden" id="fGitUrl">
+            <label>URL Repo Git Khusus Portal (HARUS beda dari repo-doctor!)</label>
+            <input type="text" id="setPortalGitUrl" placeholder="https://github.com/username/audit-workspace.git" />
+          </div>
+          <div class="field hidden" id="fGitBranch">
+            <label>Branch Repo Portal</label>
+            <input type="text" id="setPortalGitBranch" placeholder="main" />
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+          <button class="btn btn-primary" type="button" onclick="saveSettings()">Simpan Konfigurasi Deploy</button>
+          <button class="btn btn-accent" type="button" onclick="buildPortal(true)">Build &amp; Deploy Live Sekarang</button>
+          <button class="btn" type="button" onclick="buildPortal(false)">Build Lokal Saja (dist_portal/)</button>
+          <a class="btn" href="/portal/" target="_blank" style="text-decoration:none;">Preview Lokal ↗</a>
         </div>
         <div class="status-line hidden" id="publishStatus"></div>
       </div>
@@ -408,12 +442,26 @@
         `File SQLite (${st.db_path}) saat ini hanya berukuran ${st.db_kb} KB untuk ${st.project_count} proyek dan ${st.report_count} laporan (HTML mentah ${st.raw_html_kb} KB dikompresi jadi ${st.compressed_kb} KB).`;
 
       document.getElementById("previewPortalLink").style.display = STATE.portal_built ? "" : "none";
+      const liveLink = document.getElementById("livePortalLink");
+      if (STATE.settings.live_portal_url) {
+        liveLink.href = STATE.settings.live_portal_url;
+        liveLink.style.display = "";
+      } else {
+        liveLink.style.display = "none";
+      }
       document.getElementById("wsTitleHeading").textContent = STATE.settings.workspace_title || "Workspace";
       document.getElementById("setWsTitle").value = STATE.settings.workspace_title || "Workspace";
       document.getElementById("setSupaUrl").value = STATE.settings.supabase_url || "";
       document.getElementById("gemSetTag").textContent = STATE.settings.gemini_api_key_set ? "(Sudah tersimpan ✓)" : "";
       document.getElementById("oaiSetTag").textContent = STATE.settings.openai_api_key_set ? "(Sudah tersimpan ✓)" : "";
       document.getElementById("supaSetTag").textContent = STATE.settings.supabase_key_set ? "(Sudah tersimpan ✓)" : "";
+      document.getElementById("setDeployProvider").value = STATE.settings.deploy_provider || "netlify_api";
+      document.getElementById("setNetlifySite").value = STATE.settings.netlify_site_id || "";
+      document.getElementById("netTokenTag").textContent = STATE.settings.netlify_token_set ? "(Sudah tersimpan ✓)" : "";
+      document.getElementById("verTokenTag").textContent = STATE.settings.vercel_token_set ? "(Sudah tersimpan ✓)" : "";
+      document.getElementById("setPortalGitUrl").value = STATE.settings.portal_git_url || "";
+      document.getElementById("setPortalGitBranch").value = STATE.settings.portal_git_branch || "main";
+      onDeployProviderChange();
 
       renderGrid();
       renderVault();
@@ -657,22 +705,47 @@
       document.getElementById("folderModal").classList.add("hidden");
     }
 
-    async function buildPortal() {
+    function onDeployProviderChange() {
+      const p = document.getElementById("setDeployProvider").value;
+      document.getElementById("fNetlifySite").classList.toggle("hidden", p !== "netlify_api");
+      document.getElementById("fNetlifyToken").classList.toggle("hidden", p !== "netlify_api");
+      document.getElementById("fVercelToken").classList.toggle("hidden", p !== "vercel_cli");
+      document.getElementById("fGitUrl").classList.toggle("hidden", p !== "git_repo");
+      document.getElementById("fGitBranch").classList.toggle("hidden", p !== "git_repo");
+    }
+
+    async function buildPortal(alsoDeploy = false) {
       const st = document.getElementById("publishStatus");
+      const topBtn = document.getElementById("topDeployBtn");
       st.classList.remove("hidden");
       st.style.color = "var(--accent)";
-      st.textContent = "Membangun portal statis & mengenkripsi folder terkunci...";
+      st.textContent = alsoDeploy
+        ? "Membangun portal & melakukan Auto-Deploy live (tunggu 3-10 detik)..."
+        : "Membangun portal statis & mengenkripsi folder terkunci...";
+      if (topBtn) topBtn.disabled = true;
       try {
-        const resp = await fetch("/api/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const resp = await fetch("/api/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deploy: alsoDeploy }),
+        });
         const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || "Gagal build portal.");
+        if (!resp.ok) throw new Error(data.error || "Gagal build/deploy portal.");
         st.style.color = "var(--good)";
-        st.textContent = `Portal siap deploy di ${data.out_dir} (${data.locked_folders} folder terkunci AES-256-GCM, ${data.open_folders} folder terbuka).`;
-        showToast("Portal publik berhasil di-build!");
+        if (alsoDeploy && data.deploy) {
+          st.textContent = `LIVE! Portal (${data.locked_folders} terkunci, ${data.open_folders} terbuka) berhasil terbit ke ${data.deploy.url || data.deploy.provider}`;
+          showToast("Auto-Deploy Live berhasil!");
+        } else {
+          st.textContent = `Portal siap deploy di ${data.out_dir} (${data.locked_folders} folder terkunci AES-256-GCM, ${data.open_folders} folder terbuka).`;
+          showToast("Build portal lokal berhasil!");
+        }
         await loadState();
       } catch (err) {
         st.style.color = "var(--danger)";
         st.textContent = "Gagal: " + err.message;
+        showToast("Gagal: " + err.message);
+      } finally {
+        if (topBtn) topBtn.disabled = false;
       }
     }
 
@@ -686,11 +759,19 @@
           openai_api_key: document.getElementById("setOpenaiKey").value.trim(),
           supabase_url: document.getElementById("setSupaUrl").value.trim(),
           supabase_key: document.getElementById("setSupaKey").value.trim(),
+          deploy_provider: document.getElementById("setDeployProvider").value,
+          netlify_site_id: document.getElementById("setNetlifySite").value.trim(),
+          netlify_token: document.getElementById("setNetlifyToken").value.trim(),
+          vercel_token: document.getElementById("setVercelToken").value.trim(),
+          portal_git_url: document.getElementById("setPortalGitUrl").value.trim(),
+          portal_git_branch: document.getElementById("setPortalGitBranch").value.trim() || "main",
         }),
       });
       document.getElementById("setGeminiKey").value = "";
       document.getElementById("setOpenaiKey").value = "";
       document.getElementById("setSupaKey").value = "";
+      document.getElementById("setNetlifyToken").value = "";
+      document.getElementById("setVercelToken").value = "";
       showToast("Pengaturan tersimpan!");
       await loadState();
     }

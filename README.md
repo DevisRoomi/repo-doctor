@@ -66,15 +66,15 @@ Kamu punya **3 pilihan mode**:
 
 ---
 
-## Cara Deploy Portal Workspace 24 Jam (Gratis)
+## Cara Deploy Portal Workspace 24 Jam (Auto-Deploy 1-Klik!)
 
-1. Klik **Build Portal Publik** di dashboard (atau jalankan `python audit.py publish`).
-2. Folder `dist_portal/` akan terbentuk — isinya 100% file statis (`index.html` + `data/*.json` / `*.enc.json`).
-3. Deploy folder `dist_portal/` ke salah satu layanan gratis berikut:
-   - **Netlify Drop**: buka [app.netlify.com/drop](https://app.netlify.com/drop), lalu *drag & drop* folder `dist_portal/`.
-   - **Vercel CLI**: `npx vercel dist_portal --prod`
-   - **GitHub Pages**: push isi `dist_portal/` ke repo/branch `gh-pages`.
-4. Selesai! Link portal Workspace-mu aktif **24 jam** walau laptop dimatikan, dan folder yang kamu kunci tetap aman terenkripsi AES-256-GCM.
+Kamu bisa langsung menerbitkan `dist_portal/` ke link HTTPS 24 jam **tanpa drag & drop berulang kali**:
+1. Buka Master Admin Dashboard → tab **Publish, Storage & Cloud Sync** → pilih metode auto-deploy:
+   - **Netlify API Langsung (Paling cepat, ~3 detik, tanpa install CLI):** isi domain situs Netlify-mu (mis. `nama-portal.netlify.app`) dan **Personal Access Token** dari [Netlify Applications](https://app.netlify.com/user/applications#personal-access-tokens).
+   - **Vercel CLI:** otomatis menjalankan `npx vercel dist_portal --prod`.
+   - **Git Push ke Repo Portal Terpisah:** otomatis push isi `dist_portal/` ke repo Git khusus portal (terpisah dari `repo-doctor`).
+2. Klik **Simpan Konfigurasi Deploy**, lalu klik **Build & Deploy Live** (atau jalankan `python audit.py publish --deploy` di terminal)!
+3. Selesai! Link portal Workspace-mu aktif **24 jam** walau laptop dimatikan, dan folder yang kamu kunci tetap aman terenkripsi AES-256-GCM.
 
 ---
 

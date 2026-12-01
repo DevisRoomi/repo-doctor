@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 from auditor.ai_client import run_byok_analysis
 from auditor.cloud_sync import SupabaseSync
 from auditor.config import DEFAULT_PORTAL_DIR, FOLDER_COLORS, TEMPLATES_DIR
+from auditor.deployer import deploy_portal
 from auditor.detector import infer_project_name
 from auditor.publisher import publish_static_portal
 from auditor.renderer import render_report_html
@@ -103,6 +104,13 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
                     "openai_api_key_set": bool(settings.get("openai_api_key")),
                     "supabase_url": settings.get("supabase_url", ""),
                     "supabase_key_set": bool(settings.get("supabase_key")),
+                    "deploy_provider": settings.get("deploy_provider", "netlify_api"),
+                    "netlify_site_id": settings.get("netlify_site_id", ""),
+                    "netlify_token_set": bool(settings.get("netlify_token")),
+                    "vercel_token_set": bool(settings.get("vercel_token")),
+                    "portal_git_url": settings.get("portal_git_url", ""),
+                    "portal_git_branch": settings.get("portal_git_branch", "main"),
+                    "live_portal_url": settings.get("live_portal_url", ""),
                 }
                 self._send_json(
                     {
@@ -207,16 +215,35 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
                     settings = storage.get_settings()
                     ws_title = settings.get("workspace_title", "Workspace")
                     res = publish_static_portal(storage, out_dir=portal_dir, workspace_title=ws_title)
-                    self._send_json({"ok": True, **res})
+                    deploy_res = None
+                    if body.get("deploy"):
+                        deploy_res = deploy_portal(portal_dir, settings)
+                        if deploy_res.get("url") and str(deploy_res["url"]).startswith("http"):
+                            storage.set_settings({"live_portal_url": str(deploy_res["url"])})
+                    self._send_json({"ok": True, **res, "deploy": deploy_res})
                     return
 
                 if path == "/api/settings":
                     updates: dict[str, str] = {}
-                    for k in ("workspace_title", "gemini_api_key", "openai_api_key", "supabase_url", "supabase_key"):
+                    secret_keys = {"gemini_api_key", "openai_api_key", "supabase_key", "netlify_token", "vercel_token"}
+                    allowed_keys = (
+                        "workspace_title",
+                        "gemini_api_key",
+                        "openai_api_key",
+                        "supabase_url",
+                        "supabase_key",
+                        "deploy_provider",
+                        "netlify_site_id",
+                        "netlify_token",
+                        "vercel_token",
+                        "portal_git_url",
+                        "portal_git_branch",
+                        "live_portal_url",
+                    )
+                    for k in allowed_keys:
                         if k in body and body[k] is not None:
                             val = str(body[k]).strip()
-                            # Don't overwrite existing secret with empty string unless explicitly cleared
-                            if k.endswith("_key") and val == "":
+                            if k in secret_keys and val == "":
                                 continue
                             updates[k] = val
                     storage.set_settings(updates)

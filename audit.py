@@ -21,6 +21,7 @@ from pathlib import Path
 from auditor.ai_client import run_byok_analysis
 from auditor.cloud_sync import SupabaseSync
 from auditor.config import DEFAULT_ASSET_HIGH_KB, DEFAULT_ASSET_WARN_KB, DEFAULT_PORTAL_DIR
+from auditor.deployer import deploy_portal
 from auditor.detector import infer_project_name
 from auditor.publisher import publish_static_portal
 from auditor.renderer import render_report_html
@@ -151,6 +152,11 @@ def cmd_publish(args: argparse.Namespace) -> int:
         f"     Total folder: {res['total_folders']} "
         f"(Terkunci AES-256-GCM: {res['locked_folders']} | Terbuka: {res['open_folders']})"
     )
+    if args.deploy:
+        dep = deploy_portal(Path(args.out), settings)
+        if dep.get("url") and str(dep["url"]).startswith("http"):
+            storage.set_settings({"live_portal_url": str(dep["url"])})
+        print(f"[OK] Auto-Deploy sukses ({dep['provider']}) -> {dep.get('url', '(cek dashboard hosting)')}")
     return 0
 
 
@@ -212,9 +218,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp_run.add_argument("--no-save", action="store_true", help="Jangan simpan ke Workspace DB lokal")
     sp_run.set_defaults(func=cmd_run)
 
-    sp_pub = sub.add_parser("publish", help="Bangun Static Workspace Portal siap deploy")
+    sp_pub = sub.add_parser("publish", help="Bangun Static Workspace Portal (+ opsional --deploy live)")
     sp_pub.add_argument("--out", default=str(DEFAULT_PORTAL_DIR))
     sp_pub.add_argument("--title", default=None)
+    sp_pub.add_argument("--deploy", action="store_true", help="Langsung deploy ke Netlify/Vercel/Git sesuai Settings")
     sp_pub.set_defaults(func=cmd_publish)
 
     sp_sync = sub.add_parser("sync", help="Sinkronisasi opsional dengan Supabase Cloud DB")

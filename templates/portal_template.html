@@ -345,21 +345,45 @@
         list.innerHTML = '<div class="empty">Folder ini belum memiliki file laporan audit.</div>';
         return;
       }
+      if ((bundle.score_history || []).length >= 2) {
+        const tr = document.createElement("div");
+        tr.style.cssText = "font-size:12.5px;font-weight:700;padding:10px 14px;border-radius:12px;background:#fef9c3;border:1px solid #eab308;color:#713f12;margin-bottom:4px;";
+        tr.textContent = "📈 Progres Skor: " + bundle.score_history.map((h, i) => `v${i + 1}: ${h.score} (${h.grade})`).join(" → ");
+        list.appendChild(tr);
+      }
       items.forEach(item => {
         const row = document.createElement("div");
         row.className = "report-row";
+        const remBtnHtml = item.remediation_md ? '<button class="btn" type="button" data-act="rem">🤖 Unduh Pack AI</button>' : '';
         row.innerHTML = `
           <div>
             <div class="report-row-title"></div>
             <div class="report-row-meta">
               <span class="score-pill">Skor ${item.score}/100 (Grade ${item.grade})</span>
-              <span>${item.created_at} · Mode: ${item.mode}</span>
+              <span>v${item.ruleset_version || '1.0'} · ${item.created_at} · Mode: ${item.mode}</span>
             </div>
           </div>
-          <button class="btn btn-dark" type="button">Buka Laporan</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${remBtnHtml}
+            <button class="btn btn-dark" type="button" data-act="open">Buka Laporan</button>
+          </div>
         `;
         row.querySelector(".report-row-title").textContent = item.title;
-        row.querySelector("button").onclick = () => openViewer(item.title, item.html);
+        row.querySelector('[data-act="open"]').onclick = () => openViewer(item.title, item.html);
+        const remBtn = row.querySelector('[data-act="rem"]');
+        if (remBtn) {
+          remBtn.onclick = () => {
+            const blob = new Blob([item.remediation_md], { type: "text/markdown;charset=utf-8" });
+            const u = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = u;
+            a.download = `AI_REMEDIATION_PACK_${bundle.slug || 'repo'}.md`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(u), 1000);
+          };
+        }
         list.appendChild(row);
       });
     }

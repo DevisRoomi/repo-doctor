@@ -1,4 +1,4 @@
-"""Default configuration, ignore lists, folder colors, and scoring rubric."""
+"""Default configuration, ignore lists, folder colors, and Repo Doctor v2 scoring rubric."""
 
 from pathlib import Path
 
@@ -7,6 +7,10 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 WORKSPACE_DIR = BASE_DIR / "workspace_data"
 DB_PATH = WORKSPACE_DIR / "workspace.db"
 DEFAULT_PORTAL_DIR = BASE_DIR / "dist_portal"
+
+RULESET_VERSION = "4.1.0"
+DEFAULT_REPORT_THEME = "retro"  # "retro" | "clean" | "dark"
+DEFAULT_HISTORY_DEPTH = 200
 
 IGNORE_DIRS = {
     ".git",
@@ -17,6 +21,8 @@ IGNORE_DIRS = {
     ".next",
     ".nuxt",
     ".output",
+    ".svelte-kit",
+    ".astro",
     "dist",
     "build",
     "out",
@@ -24,6 +30,7 @@ IGNORE_DIRS = {
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
+    ".ruff_cache",
     ".venv",
     "venv",
     "env",
@@ -35,8 +42,19 @@ IGNORE_DIRS = {
     "public/hot",
     ".turbo",
     ".vercel",
+    ".dart_tool",
+    ".flutter-plugins",
+    ".gradle",
+    "Pods",
+    "ios/Pods",
+    "macos/Pods",
+    "target",
+    "bin/Debug",
+    "bin/Release",
+    "obj",
 }
 
+# Note: .sqlite, .sqlite3, .db are intentionally NOT ignored here so committed DB files can be detected!
 IGNORE_EXTENSIONS = {
     ".lock",
     ".min.js",
@@ -61,8 +79,15 @@ IGNORE_EXTENSIONS = {
     ".7z",
     ".rar",
     ".pdf",
+}
+
+COMMITTED_DB_EXTENSIONS = {
     ".sqlite",
+    ".sqlite3",
     ".db",
+    ".sql",
+    ".dump",
+    ".bak",
 }
 
 ASSET_EXTENSIONS = {
@@ -98,37 +123,77 @@ CODE_EXTENSIONS = {
     ".cjs",
     ".vue",
     ".svelte",
+    ".astro",
     ".py",
+    ".dart",
+    ".go",
+    ".rs",
+    ".java",
+    ".kt",
+    ".kts",
+    ".cs",
+    ".rb",
+    ".swift",
+    ".sol",
     ".sql",
     ".prisma",
     ".html",
+    ".htm",
     ".css",
     ".scss",
     ".json",
     ".yaml",
     ".yml",
+    ".toml",
+    ".ini",
+    ".conf",
     ".env",
     ".example",
     ".xml",
     ".sh",
+    ".bash",
+    ".rules",
+    ".tf",
+    ".hcl",
 }
 
 DEFAULT_ASSET_WARN_KB = 500
 DEFAULT_ASSET_HIGH_KB = 2048
 MAX_SCAN_FILE_BYTES = 1_500_000  # 1.5 MB text file scan limit
 
+# 5-Domain Weighted Scoring Model (v2.0+)
+DOMAIN_ORDER = ("security", "logic", "database", "frontend", "ops")
+
 DOMAIN_WEIGHTS = {
-    "security": 0.35,
-    "logic": 0.25,
+    "security": 0.30,
+    "logic": 0.20,
     "database": 0.20,
-    "frontend": 0.20,
+    "frontend": 0.15,
+    "ops": 0.15,
 }
 
 DOMAIN_LABELS = {
-    "security": "Keamanan & Autentikasi",
-    "logic": "Logika Bisnis & Kualitas Kode",
+    "security": "Keamanan & Akses",
+    "logic": "Logika Bisnis & Vibe-Code",
     "database": "Database & Performa",
-    "frontend": "Frontend, UX & Kesiapan Produksi",
+    "frontend": "Frontend, UI/UX & Mobile",
+    "ops": "Produksi, Supply Chain & Ops",
+}
+
+DOMAIN_SHORT_LABELS = {
+    "security": "KEAMANAN",
+    "logic": "LOGIKA & VIBE",
+    "database": "DATABASE",
+    "frontend": "UI/UX & MOBILE",
+    "ops": "OPS & PROD",
+}
+
+DOMAIN_ICONS = {
+    "security": "🛡️",
+    "logic": "🧠",
+    "database": "🗄️",
+    "frontend": "🎨",
+    "ops": "🚀",
 }
 
 SEVERITY_PENALTIES = {
@@ -139,8 +204,17 @@ SEVERITY_PENALTIES = {
     "Info": 0,
 }
 
+CONFIDENCE_MULTIPLIERS = {
+    "High": 1.0,
+    "Medium": 0.5,
+    "Low": 0.0,
+}
+
+MAX_PENALTY_HITS_PER_RULE = 3
+
 SEVERITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 4}
 PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+CONFIDENCE_ORDER = {"High": 0, "Medium": 1, "Low": 2}
 
 FOLDER_COLORS = {
     "blue": {"label": "Biru", "hex": "#1A6DF5", "dark": "#1557C0"},

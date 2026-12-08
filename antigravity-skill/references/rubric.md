@@ -1,26 +1,18 @@
-# Rubrik Penilaian & Gaya Bahasa Audit (`repo-auditor`)
+# Rubrik Penilaian & Gaya Bahasa Audit Repo Doctor v2 (`repo-auditor`)
 
-## 1. Domain & Bobot Penilaian (Total 100%)
-1. **`security` (35%) — Keamanan & Autentikasi**: Celah XSS, SQL Injection, IDOR, broken auth/role, CSRF, secret bocor, CVE library, mass assignment, CORS.
-2. **`logic` (25%) — Logika Bisnis & Kualitas Kode**: Bug kalkulasi/matematika (diskon, stok, saldo), race condition, validasi input bolong, penanganan error (try/catch), kode rapuh.
-3. **`database` (20%) — Database & Performa**: N+1 query, query tanpa pagination (`::all()`), foreign key tanpa index, tipe `float` untuk uang, kurang `softDeletes` pada transaksi.
-4. **`frontend` (20%) — Frontend, UX & Kesiapan Produksi**: Aset gambar/video jumbo, Closure route gagal `route:cache`, `.env` / `.gitignore` hygiene, aksesibilitas/SEO/responsif dasar.
+## 1. 5 Domain Berbobot (Total 100% — Redistribusi Otomatis Jika N/A)
+1. **`security` (30%) — Keamanan & Akses**: 20 Launch Security Checks, OWASP Web 2025 / API 2023 / LLM 2025, XSS, SQLi, IDOR, auth/role, CSRF, secret, Git history, webhook signature, upload hardening.
+2. **`logic` (20%) — Logika Bisnis & Vibe-Code Integrity**: Kalkulasi uang, race condition, state machine, Potemkin UI/dead wiring, mock data prod, silent catch, error handling.
+3. **`database` (20%) — Database & Performa**: N+1 query, unbounded `::all()`, missing indexes, `float` uang, `VARCHAR` vs validasi mismatch, softDeletes, caching.
+4. **`frontend` (15%) — Frontend, UI/UX & Mobile**: Aset jumbo web, WCAG a11y, SEO, PWA/SW, Livewire `wire:key`, Flutter/RN mobile UX & secure storage.
+5. **`ops` (15%) — Produksi, Supply Chain & Ops**: CVE library, `.env` drift, `env()` di luar `config/`, Closure route, Docker/CI-CD, `localhost` hardcoded, test suite safety.
 
-## 2. Kriteria Severity & Penalti Skor Domain
-- **`Critical` (-18 poin)**: Risiko langsung pembobolan data/server, kebocoran secret produksi, SQL Injection, auth bypass total, kehilangan uang/data.
-- **`High` (-10 poin)**: XSS, IDOR, mutasi tanpa auth middleware, kesalahan tipe data uang (`float`), CVE High, aset > 2 MB.
-- **`Medium` (-4 poin)**: Mass assignment `$guarded = []`, Closure route, FK tanpa index, `APP_DEBUG` default true, aset > 500 KB.
-- **`Low` (-1 poin)**: Best practice, `::all()` di tabel kecil, `<img>` mentah, `console.log` tertinggal, missing `.env.example`.
-- **`Info` (0 poin)**: Catatan informatif tanpa penalti skor.
+## 2. Severity, Confidence & Anti-Distorsi Skor
+- **`Critical` (-18)** · **`High` (-10)** · **`Medium` (-4)** · **`Low` (-1)** · **`Info` (0)**
+- **Confidence Multiplier:** `High` = 100%, `Medium` = 50%, `Low` ("Perlu Dicek") = 0% (tidak memotong skor sebelum diverifikasi).
+- **Cap per `rule_id`:** Maksimal 3 kemunculan pertama yang mengurangi skor domain.
 
-## 3. Prioritas Tindakan (`P0`–`P3`)
-- **`P0`**: Darurat — wajib diperbaiki sebelum deploy / rilis ke pengguna.
-- **`P1`**: Penting — perbaiki dalam minggu ini.
-- **`P2`**: Bertahap — tingkatkan kualitas & performa di iterasi berikutnya.
-- **`P3`**: Opsional / Polish — kerapian kode & optimasi ringan.
-
-## 4. Gaya Bahasa Laporan (Wajib Ramah & Edukatif)
-- Gunakan **Bahasa Indonesia yang santai, jelas, dan mudah dicerna** oleh programmer junior maupun pemilik proyek.
-- Di bagian `why_it_matters`, jelaskan **dampak nyatanya** (bukan sekadar jargon! Contoh: *"Kalau ini dibiarkan, orang iseng bisa mengubah harga di Inspect Element jadi Rp 1"*).
-- Selalu berikan **kode perbaikan konkret (`fix_code`)** yang bisa langsung diadaptasi.
-- Di `extra_manual_checks`, tuliskan skenario nyata yang **tidak bisa diuji secara statis** (alur login beda role, klik tombol bayar 2x cepat, upload file aneh, tampilan HP).
+## 3. Gaya Bahasa Dual Mode
+- **`why_it_matters` (Mode Santai / Vibe-Coder):** Bahasa Indonesia ramah, jelas, pakai dampak nyata (*"orang iseng bisa ubah harga di Inspect Element jadi Rp 1"*).
+- **`why_technical` (Mode Senior Engineer):** Ringkas teknis + CWE/OWASP + mekanisme celah.
+- Selalu lengkapi `fix_code`, `anti_regression`, dan `verify_cmd` agar tombol **🤖 Salin Prompt untuk AI** menghasilkan instruksi bedah yang akurat!

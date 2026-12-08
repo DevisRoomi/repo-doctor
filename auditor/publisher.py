@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import shutil
 import subprocess
@@ -67,16 +68,20 @@ def publish_static_portal(
     data_dir = out_path / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    projects = storage.list_projects(include_passwords=True)
+    projects = storage.list_projects_with_reports(include_passwords=True)
     manifest_folders: list[dict[str, Any]] = []
     locked_count = 0
     open_count = 0
 
     for proj in projects:
-        reports = storage.list_reports(proj["id"])
+        reports = proj.get("reports") or []
         folder_items: list[dict[str, Any]] = []
-        for rep in reports:
+        latest_frameworks: list[str] = []
+        for idx, rep in enumerate(reports):
             html_doc = storage.get_report_html(rep["id"]) or ""
+            rem_md = storage.get_report_remediation(rep["id"]) or ""
+            if idx == 0:
+                latest_frameworks = (rep.get("summary") or {}).get("frameworks") or []
             folder_items.append(
                 {
                     "id": rep["id"],
@@ -84,8 +89,10 @@ def publish_static_portal(
                     "mode": rep["mode"],
                     "score": rep["score"],
                     "grade": rep["grade"],
+                    "ruleset_version": rep.get("ruleset_version", "1.0.0"),
                     "created_at": rep["created_at"],
                     "html": html_doc,
+                    "remediation_md": rem_md,
                 }
             )
 
@@ -101,6 +108,8 @@ def publish_static_portal(
             "repo_url": proj.get("repo_url", ""),
             "latest_score": proj.get("latest_score"),
             "latest_grade": proj.get("latest_grade", ""),
+            "frameworks": latest_frameworks,
+            "score_history": proj.get("score_history", []),
             "items": folder_items,
         }
 
@@ -123,6 +132,10 @@ def publish_static_portal(
                 "color_dark": color_info["dark"],
                 "item_count": len(folder_items),
                 "is_locked": is_locked,
+                "latest_score": None if is_locked else proj.get("latest_score"),
+                "latest_grade": "" if is_locked else proj.get("latest_grade", ""),
+                "score_history": [] if is_locked else [h["score"] for h in proj.get("score_history", [])[-6:]],
+                "frameworks": [] if is_locked else latest_frameworks[:3],
                 "data_file": data_file,
                 "updated_at": proj.get("updated_at", ""),
             }
@@ -135,10 +148,11 @@ def publish_static_portal(
     }
     (data_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Render index.html with embedded manifest (faster initial paint)
+    # Render index.html with HTML-escaped workspace_title & embedded manifest
     tpl = (TEMPLATES_DIR / "portal_template.html").read_text(encoding="utf-8")
     safe_manifest_json = json.dumps(manifest, ensure_ascii=False).replace("</", "<\\/")
-    index_html = tpl.replace("{{WORKSPACE_TITLE}}", workspace_title).replace("{{INITIAL_MANIFEST}}", safe_manifest_json)
+    safe_title = html.escape(workspace_title or "Workspace", quote=True)
+    index_html = tpl.replace("{{WORKSPACE_TITLE}}", safe_title).replace("{{INITIAL_MANIFEST}}", safe_manifest_json)
     (out_path / "index.html").write_text(index_html, encoding="utf-8")
 
     # Also write .nojekyll so GitHub Pages serves everything smoothly

@@ -1,4 +1,4 @@
-"""Ultra-lightweight SQLite + zlib local storage for Workspace projects, reports, and Master Admin vault."""
+"""Ultra-lightweight SQLite + zlib local storage for Workspace projects, structured v2 reports, and Master Admin vault."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from .config import DB_PATH, FOLDER_COLORS
+from .config import DB_PATH, FOLDER_COLORS, RULESET_VERSION
 
 
 def _now_iso() -> str:
@@ -37,7 +37,7 @@ def generate_password(length: int = 12) -> str:
 
 
 class WorkspaceStorage:
-    """Manages projects, zlib-compressed HTML reports, dynamic folder locks, and settings in 1 tiny SQLite file."""
+    """Manages projects, zlib-compressed HTML + structured findings/remediation, dynamic folder locks, and settings."""
 
     def __init__(self, db_path: Path | str = DB_PATH):
         self.db_path = Path(db_path)
@@ -88,6 +88,23 @@ class WorkspaceStorage:
                 );
                 """
             )
+            # Safe non-destructive v2 column migrations on existing DBs
+            existing_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(reports)").fetchall()
+            }
+            v2_columns = [
+                ("commit_sha", "TEXT NOT NULL DEFAULT ''"),
+                ("ruleset_version", "TEXT NOT NULL DEFAULT '1.0.0'"),
+                ("findings_zlib", "BLOB DEFAULT NULL"),
+                ("scorecard_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("stack_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("remediation_zlib", "BLOB DEFAULT NULL"),
+                ("sarif_zlib", "BLOB DEFAULT NULL"),
+            ]
+            for col_name, col_def in v2_columns:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE reports ADD COLUMN {col_name} {col_def}")
 
     # ---------- Projects ----------
 
@@ -96,9 +113,16 @@ class WorkspaceStorage:
             rows = conn.execute(
                 """
                 SELECT p.*,
-                       (SELECT COUNT(*) FROM reports r WHERE r.project_id = p.id) AS item_count,
-                       (SELECT COALESCE(SUM(LENGTH(r.html_zlib)), 0) FROM reports r WHERE r.project_id = p.id) AS compressed_bytes
+                       COALESCE(agg.item_count, 0) AS item_count,
+                       COALESCE(agg.compressed_bytes, 0) AS compressed_bytes
                 FROM projects p
+                LEFT JOIN (
+                    SELECT project_id,
+                           COUNT(*) AS item_count,
+                           SUM(LENGTH(html_zlib)) AS compressed_bytes
+                    FROM reports
+                    GROUP BY project_id
+                ) agg ON agg.project_id = p.id
                 ORDER BY p.updated_at DESC, p.id DESC
                 """
             ).fetchall()
@@ -110,6 +134,44 @@ class WorkspaceStorage:
                 item.pop("password", None)
             results.append(item)
         return results
+
+    def list_projects_with_reports(self, include_passwords: bool = True) -> list[dict[str, Any]]:
+        """Fetches all projects and their reports in 2 SQL queries (eliminates N+1 in Dashboard API)."""
+        projects = self.list_projects(include_passwords=include_passwords)
+        if not projects:
+            return []
+        with self._connect() as conn:
+            rep_rows = conn.execute(
+                """
+                SELECT id, project_id, title, mode, score, grade, summary_json,
+                       commit_sha, ruleset_version,
+                       (remediation_zlib IS NOT NULL) AS has_remediation,
+                       (sarif_zlib IS NOT NULL) AS has_sarif,
+                       LENGTH(html_zlib) AS compressed_bytes, raw_size_bytes, created_at
+                FROM reports
+                ORDER BY id DESC
+                """
+            ).fetchall()
+        by_proj: dict[int, list[dict[str, Any]]] = {}
+        for r in rep_rows:
+            d = dict(r)
+            d["has_remediation"] = bool(d.get("has_remediation"))
+            d["has_sarif"] = bool(d.get("has_sarif"))
+            try:
+                d["summary"] = json.loads(d.pop("summary_json") or "{}")
+            except json.JSONDecodeError:
+                d["summary"] = {}
+            by_proj.setdefault(d["project_id"], []).append(d)
+
+        for p in projects:
+            reps = by_proj.get(p["id"], [])
+            p["reports"] = reps
+            # Chronological score history for sparklines (oldest -> newest)
+            p["score_history"] = [
+                {"id": r["id"], "score": r["score"], "grade": r["grade"], "created_at": r["created_at"]}
+                for r in reversed(reps)
+            ]
+        return projects
 
     def get_project(self, project_id: Optional[int] = None, slug: Optional[str] = None) -> Optional[dict[str, Any]]:
         with self._connect() as conn:
@@ -216,15 +278,34 @@ class WorkspaceStorage:
         grade: str,
         summary: dict[str, Any],
         html_content: str,
+        *,
+        commit_sha: str = "",
+        ruleset_version: str = RULESET_VERSION,
+        findings: list[dict[str, Any]] | None = None,
+        scorecard: dict[str, Any] | None = None,
+        stack: dict[str, Any] | None = None,
+        remediation_md: str = "",
+        sarif_json: str = "",
     ) -> int:
         raw_bytes = html_content.encode("utf-8")
         compressed = zlib.compress(raw_bytes, level=9)
+        findings_blob = (
+            zlib.compress(json.dumps(findings, ensure_ascii=False).encode("utf-8"), level=9)
+            if findings is not None
+            else None
+        )
+        rem_blob = zlib.compress(remediation_md.encode("utf-8"), level=9) if remediation_md else None
+        sarif_blob = zlib.compress(sarif_json.encode("utf-8"), level=9) if sarif_json else None
         now = _now_iso()
         with self._connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO reports (project_id, title, mode, score, grade, summary_json, html_zlib, raw_size_bytes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO reports (
+                    project_id, title, mode, score, grade, summary_json, html_zlib,
+                    raw_size_bytes, created_at, commit_sha, ruleset_version,
+                    findings_zlib, scorecard_json, stack_json, remediation_zlib, sarif_zlib
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     project_id,
@@ -236,6 +317,13 @@ class WorkspaceStorage:
                     compressed,
                     len(raw_bytes),
                     now,
+                    commit_sha or "",
+                    ruleset_version or RULESET_VERSION,
+                    findings_blob,
+                    json.dumps(scorecard or {}, ensure_ascii=False),
+                    json.dumps(stack or {}, ensure_ascii=False),
+                    rem_blob,
+                    sarif_blob,
                 ),
             )
             rid = cur.lastrowid
@@ -254,6 +342,9 @@ class WorkspaceStorage:
             rows = conn.execute(
                 """
                 SELECT id, project_id, title, mode, score, grade, summary_json,
+                       commit_sha, ruleset_version,
+                       (remediation_zlib IS NOT NULL) AS has_remediation,
+                       (sarif_zlib IS NOT NULL) AS has_sarif,
                        LENGTH(html_zlib) AS compressed_bytes, raw_size_bytes, created_at
                 FROM reports
                 WHERE project_id = ?
@@ -264,12 +355,59 @@ class WorkspaceStorage:
         out = []
         for r in rows:
             d = dict(r)
+            d["has_remediation"] = bool(d.get("has_remediation"))
+            d["has_sarif"] = bool(d.get("has_sarif"))
             try:
                 d["summary"] = json.loads(d.pop("summary_json") or "{}")
             except json.JSONDecodeError:
                 d["summary"] = {}
             out.append(d)
         return out
+
+    def get_latest_report_snapshot(self, project_id: int) -> Optional[dict[str, Any]]:
+        """Returns structured findings, score, and metadata of the most recent saved report for Audit Diff."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT id, title, score, grade, commit_sha, ruleset_version, findings_zlib, created_at
+                FROM reports
+                WHERE project_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (project_id,),
+            ).fetchone()
+        if not row:
+            return None
+        findings_list: list[dict[str, Any]] = []
+        if row["findings_zlib"]:
+            try:
+                findings_list = json.loads(zlib.decompress(row["findings_zlib"]).decode("utf-8"))
+            except Exception:
+                findings_list = []
+        return {
+            "id": row["id"],
+            "title": row["title"],
+            "score": row["score"],
+            "grade": row["grade"],
+            "commit_sha": row["commit_sha"] or "",
+            "ruleset_version": row["ruleset_version"] or "1.0.0",
+            "created_at": row["created_at"],
+            "findings": findings_list,
+        }
+
+    def get_score_history(self, project_id: int) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, title, score, grade, commit_sha, created_at
+                FROM reports
+                WHERE project_id = ?
+                ORDER BY id ASC
+                """,
+                (project_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def get_report_html(self, report_id: int) -> Optional[str]:
         with self._connect() as conn:
@@ -278,11 +416,33 @@ class WorkspaceStorage:
             return None
         return zlib.decompress(row["html_zlib"]).decode("utf-8")
 
+    def get_report_remediation(self, report_id: int) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT remediation_zlib FROM reports WHERE id = ?", (report_id,)).fetchone()
+        if not row or not row["remediation_zlib"]:
+            return None
+        return zlib.decompress(row["remediation_zlib"]).decode("utf-8")
+
+    def get_report_sarif(self, report_id: int) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT sarif_zlib FROM reports WHERE id = ?", (report_id,)).fetchone()
+        if not row or not row["sarif_zlib"]:
+            return None
+        return zlib.decompress(row["sarif_zlib"]).decode("utf-8")
+
+    def get_report_findings(self, report_id: int) -> Optional[list[dict[str, Any]]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT findings_zlib FROM reports WHERE id = ?", (report_id,)).fetchone()
+        if not row or not row["findings_zlib"]:
+            return None
+        return json.loads(zlib.decompress(row["findings_zlib"]).decode("utf-8"))
+
     def get_report_meta(self, report_id: int) -> Optional[dict[str, Any]]:
         with self._connect() as conn:
             row = conn.execute(
                 """
                 SELECT id, project_id, title, mode, score, grade, summary_json,
+                       commit_sha, ruleset_version,
                        LENGTH(html_zlib) AS compressed_bytes, raw_size_bytes, created_at
                 FROM reports WHERE id = ?
                 """,

@@ -1,12 +1,12 @@
-# Repo Doctor v4.1.0
+# Repo Doctor v4.2.0 (Master Final LTS)
 
-Alat audit repositori **Hybrid (Zero-Waste Deterministic Scanner + Analisis AI Opsional + Zero-Hallucination Evidence Verifier)** lengkap dengan **Master Admin Dashboard Lokal**, **Laporan HTML Edukatif Bahasa Indonesia (Retro Arcade / Clean / Dark)**, **20 Launch Security Checks + OWASP 2025**, **Critical Real-World Stress-Test Q&A**, serta **Generator Portal Workspace Statis Ber-Password (AES-256-GCM)** yang bisa dideploy 24 jam secara gratis.
+Alat audit repositori **Hybrid (Zero-Waste Deterministic Scanner + Analisis AI Opsional + Zero-Hallucination Evidence Verifier)** lengkap dengan **Master Admin Dashboard Lokal (Session-Protected)**, **Laporan HTML Edukatif Bahasa Indonesia (Retro Arcade / Clean / Dark)**, **20 Launch Security Checks + OWASP 2025**, **Critical Real-World Stress-Test Q&A**, serta **Generator Portal Workspace Statis Ber-Password (AES-256-GCM)** yang bisa dideploy 24 jam secara gratis.
 
 > **Prinsip Privasi:** Repo Doctor **tidak pernah** meminta kamu meng-upload `.env` asli berisi kredensial rahasia. Sebaliknya, file `.env` yang ter-track di Git langsung ditandai sebagai **P0 Critical (`GIT-ENV-TRACKED`)**. Yang diaudit hanyalah template kosong `.env.example` untuk mendeteksi default berbahaya.
 
 ---
 
-## Fitur Utama (v4.1.0)
+## Fitur Utama (v4.2.0 Master Final)
 
 1. **Zero-Waste Monorepo Stack Profiler & Strict Stack-Gating (Tanpa `pip install`)**
    - Mendeteksi otomatis monorepo multi-folder & multi-stack lalu **hanya menjalankan pack yang cocok** (0% temuan lintas bahasa yang tidak relevan).
@@ -37,9 +37,12 @@ Alat audit repositori **Hybrid (Zero-Waste Deterministic Scanner + Analisis AI O
    - **Output Lengkap**: Laporan HTML mandiri (**Retro Arcade / Clean / Dark**), **`AI_REMEDIATION_PACK.md`** (prompt perbaikan siap pakai), dan ekspor standar **`SARIF 2.1.0`** untuk GitHub Code Scanning.
    - Mendukung file pengecualian **`.repodoctorignore`**, bridge opsional (`--enable-external-tools`: `gitleaks`, `semgrep`, `trivy`), passive HTTP header probe (`--live-url`), dan CI Gate (`--fail-on P0 --min-score 75`).
 6. **Master Admin Dashboard Lokal & Portal Workspace Publik 24 Jam (AES-256-GCM)**
-   - **1 Kolom Input**: tempel URL GitHub (*shallow clone* otomatis dihapus **0 byte tersisa**) atau path folder lokal.
-   - **Gembok Dinamis Per Folder + Master Password Vault**: folder terkunci dienkripsi sungguhan dengan **AES-256-GCM + PBKDF2-SHA256 (200.000 iterasi)** sehingga tidak bisa dibaca lewat *Inspect Element*.
+   - **1 Kolom Input**: tempel URL GitHub (*shallow clone* otomatis dihapus **0 byte tersisa**, termasuk pembersihan otomatis sisa clone crash di `%TEMP%`).
+   - **Session Token Acak & Fallback Environment Variable**: `audit.py serve` melindungi Master Password Vault dengan token sesi acak (`HttpOnly; SameSite=Strict`), dan mendukung pembacaan token dari env (`NETLIFY_AUTH_TOKEN`, `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dll.) tanpa harus menyimpan plaintext di SQLite.
+   - **SQLite WAL + Auto-Prune + Single-Pass Scan Cache**: tahan akses paralel tanpa `database is locked`, otomatis merapikan riwayat lama (default 15 laporan terakhir/proyek), dan membaca file 1x per scan (64 MB cap, langsung 0 MB saat selesai).
+   - **Gembok Dinamis Per Folder**: folder terkunci dienkripsi sungguhan dengan **AES-256-GCM + PBKDF2-SHA256 (200.000 iterasi)** sehingga tidak bisa dibaca lewat *Inspect Element*.
    - **0% Idle RAM**: memakai **SQLite + kompresi `zlib`** (~15–25 KB/laporan), opsional **Supabase Cloud Sync**, dan auto-deploy 1-klik ke **Netlify / Vercel / Git**.
+   - **Template CI/CD Siap Pakai**: salin [`examples/github-actions-repo-doctor.yml`](./examples/github-actions-repo-doctor.yml) ke `.github/workflows/repo-doctor.yml` di repo target untuk audit gate otomatis di setiap PR.
 
 ---
 
@@ -99,8 +102,8 @@ Buka **`http://127.0.0.1:8765`**:
 ## Perintah CLI Lengkap
 
 ```bash
-# Menyalakan Master Admin Dashboard lokal
-python audit.py serve --port 8765
+# Menyalakan Master Admin Dashboard lokal (otomatis buka browser dengan session token)
+python audit.py serve --port 8765 --open
 
 # Audit penuh (URL GitHub atau path lokal) + simpan ke Workspace DB
 python audit.py run --target https://github.com/user/repo --project NamaProyek

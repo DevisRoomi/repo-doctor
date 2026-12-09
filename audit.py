@@ -52,7 +52,7 @@ def _check_ci_gate(summary: dict, fail_on: str | None, min_score: int | None) ->
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    run_server(port=args.port, portal_dir=Path(args.portal_dir))
+    run_server(port=args.port, portal_dir=Path(args.portal_dir), open_browser=args.open)
     return 0
 
 
@@ -294,6 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_serve = sub.add_parser("serve", help="Jalankan Master Admin Local Dashboard di browser")
     sp_serve.add_argument("--port", type=int, default=8765)
     sp_serve.add_argument("--portal-dir", default=str(DEFAULT_PORTAL_DIR))
+    sp_serve.add_argument("--open", action="store_true", help="Buka dashboard otomatis di browser beserta session token")
     sp_serve.set_defaults(func=cmd_serve)
 
     sp_scan = sub.add_parser("scan", help="Tahap 1: Scanner deterministik + Profiler -> JSON fakta")

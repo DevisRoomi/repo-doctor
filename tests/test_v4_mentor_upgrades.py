@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from auditor.inventory import build_project_inventory
+from auditor.config import RULESET_VERSION
 from auditor.renderer import render_report_html
 from auditor.scanner_runner import run_deterministic_scan
 from auditor.scanners.architecture import scan_architecture
@@ -114,7 +115,7 @@ class RepoDoctorV4Tests(unittest.TestCase):
             self.assertGreaterEqual(len(scored["executive_qa"]), 5)
 
             html_doc, summary = render_report_html(facts, None, repo_root=root)
-            self.assertEqual(summary["ruleset_version"], "4.1.0")
+            self.assertEqual(summary["ruleset_version"], RULESET_VERSION)
             self.assertIn("STATIC ONLY", html_doc)
             self.assertIn("/api/health", html_doc)
             self.assertIn("Executive Q&amp;A Summary", html_doc)

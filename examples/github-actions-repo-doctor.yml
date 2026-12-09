@@ -1,0 +1,64 @@
+# Contoh GitHub Actions Workflow untuk Repo Doctor v4.2+
+# Salin file ini ke `.github/workflows/repo-doctor.yml` di repositori proyekmu.
+
+name: Repo Doctor Audit Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  repo-doctor-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Checkout Repo Doctor (Zero-Dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: DevisRoomi/repo-doctor
+          path: .repo-doctor
+
+      - name: Run Repo Doctor Audit + CI Gate
+        run: |
+          python .repo-doctor/audit.py run \
+            --target . \
+            --no-save \
+            --out repo-doctor-report.html \
+            --theme clean \
+            --emit-remediation AI_REMEDIATION_PACK.md \
+            --sarif repo-doctor.sarif \
+            --fail-on P0
+
+      - name: Upload HTML Report & Remediation Pack
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repo-doctor-artifacts
+          path: |
+            repo-doctor-report.html
+            AI_REMEDIATION_PACK.md
+            repo-doctor.sarif
+          retention-days: 14
+
+      - name: Upload SARIF to GitHub Code Scanning (Optional)
+        if: always() && hashFiles('repo-doctor.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: repo-doctor.sarif

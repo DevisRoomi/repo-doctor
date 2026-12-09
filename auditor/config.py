@@ -8,9 +8,11 @@ WORKSPACE_DIR = BASE_DIR / "workspace_data"
 DB_PATH = WORKSPACE_DIR / "workspace.db"
 DEFAULT_PORTAL_DIR = BASE_DIR / "dist_portal"
 
-RULESET_VERSION = "4.1.0"
+RULESET_VERSION = "4.2.0"
 DEFAULT_REPORT_THEME = "retro"  # "retro" | "clean" | "dark"
 DEFAULT_HISTORY_DEPTH = 200
+DEFAULT_MAX_REPORTS_PER_PROJECT = 15  # 0 = unlimited; prevents unbounded SQLite growth
+DEFAULT_SCAN_CACHE_MAX_BYTES = 64 * 1024 * 1024  # 64 MB cap for single-pass text cache
 
 IGNORE_DIRS = {
     ".git",

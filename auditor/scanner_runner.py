@@ -12,6 +12,7 @@ from .ignore_config import apply_ignore_rules, load_ignore_rules
 from .inventory import build_project_inventory
 from .resilience import scan_resilience_signals
 from .scanners.architecture import scan_architecture
+from .scanners.common import repo_scan_cache
 from .scanners.database import scan_database
 from .scanners.dependencies import scan_dependencies
 from .scanners.jsts import scan_jsts
@@ -47,7 +48,7 @@ def run_deterministic_scan(
     inferred_name = project_name or infer_project_name(target)
     repo_url = target.strip() if is_git_url(target) else ""
 
-    with resolve_target(target, history_depth=history_depth) as (repo_root, was_cloned):
+    with resolve_target(target, history_depth=history_depth) as (repo_root, was_cloned), repo_scan_cache(repo_root):
         stack_info = detect_stack(repo_root)
         active_stacks = set(stack_info["active_stacks"])
         ignore_cfg = load_ignore_rules(repo_root)

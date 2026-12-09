@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -12,7 +13,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from .config import DB_PATH, FOLDER_COLORS, RULESET_VERSION
+from .config import DB_PATH, DEFAULT_MAX_REPORTS_PER_PROJECT, FOLDER_COLORS, RULESET_VERSION
+
+ENV_SETTING_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "gemini_api_key": ("GEMINI_API_KEY",),
+    "openai_api_key": ("OPENAI_API_KEY",),
+    "supabase_url": ("SUPABASE_URL",),
+    "supabase_key": ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_KEY"),
+    "netlify_token": ("NETLIFY_AUTH_TOKEN", "NETLIFY_TOKEN"),
+    "vercel_token": ("VERCEL_TOKEN",),
+}
 
 
 def _now_iso() -> str:
@@ -45,9 +55,15 @@ class WorkspaceStorage:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA busy_timeout = 15000;")
+        try:
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+        except sqlite3.OperationalError:
+            pass
         return conn
 
     def _init_schema(self) -> None:
@@ -286,6 +302,7 @@ class WorkspaceStorage:
         stack: dict[str, Any] | None = None,
         remediation_md: str = "",
         sarif_json: str = "",
+        max_reports_per_project: int | None = None,
     ) -> int:
         raw_bytes = html_content.encode("utf-8")
         compressed = zlib.compress(raw_bytes, level=9)
@@ -297,6 +314,14 @@ class WorkspaceStorage:
         rem_blob = zlib.compress(remediation_md.encode("utf-8"), level=9) if remediation_md else None
         sarif_blob = zlib.compress(sarif_json.encode("utf-8"), level=9) if sarif_json else None
         now = _now_iso()
+        limit = max_reports_per_project
+        if limit is None:
+            try:
+                raw_lim = self.get_settings().get("max_reports_per_project", "")
+                limit = int(raw_lim) if str(raw_lim).strip() != "" else DEFAULT_MAX_REPORTS_PER_PROJECT
+            except (TypeError, ValueError):
+                limit = DEFAULT_MAX_REPORTS_PER_PROJECT
+        pruned = 0
         with self._connect() as conn:
             cur = conn.execute(
                 """
@@ -335,6 +360,23 @@ class WorkspaceStorage:
                 """,
                 (int(score), grade, now, project_id),
             )
+            if limit and limit > 0:
+                del_cur = conn.execute(
+                    """
+                    DELETE FROM reports
+                    WHERE project_id = ?
+                      AND id NOT IN (
+                          SELECT id FROM reports
+                          WHERE project_id = ?
+                          ORDER BY id DESC
+                          LIMIT ?
+                      )
+                    """,
+                    (project_id, project_id, int(limit)),
+                )
+                pruned = del_cur.rowcount
+        if pruned > 0:
+            self.vacuum()
         return int(rid)
 
     def list_reports(self, project_id: int) -> list[dict[str, Any]]:
@@ -488,10 +530,19 @@ class WorkspaceStorage:
 
     # ---------- Settings ----------
 
-    def get_settings(self) -> dict[str, str]:
+    def get_settings(self, *, include_env_fallbacks: bool = True) -> dict[str, str]:
         with self._connect() as conn:
             rows = conn.execute("SELECT key, value FROM settings").fetchall()
-        return {r["key"]: r["value"] for r in rows}
+        data = {r["key"]: r["value"] for r in rows}
+        if include_env_fallbacks:
+            for key, env_names in ENV_SETTING_FALLBACKS.items():
+                if not data.get(key):
+                    for env_name in env_names:
+                        env_val = os.environ.get(env_name, "").strip()
+                        if env_val:
+                            data[key] = env_val
+                            break
+        return data
 
     def set_settings(self, updates: dict[str, str]) -> dict[str, str]:
         with self._connect() as conn:
@@ -505,9 +556,12 @@ class WorkspaceStorage:
     # ---------- Maintenance ----------
 
     def vacuum(self) -> None:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         try:
+            conn.execute("PRAGMA busy_timeout = 15000;")
             conn.execute("VACUUM;")
+        except sqlite3.OperationalError:
+            pass
         finally:
             conn.close()
 

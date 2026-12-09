@@ -12,13 +12,17 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import secrets
 import sys
+import threading
+import webbrowser
 from datetime import datetime
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from auditor.ai_client import run_byok_analysis
 from auditor.cloud_sync import SupabaseSync
@@ -28,6 +32,7 @@ from auditor.detector import infer_project_name
 from auditor.publisher import publish_static_portal
 from auditor.renderer import render_report_html
 from auditor.scanner_runner import run_deterministic_scan
+from auditor.scanners.common import cleanup_stale_temp_clones
 from auditor.storage import WorkspaceStorage, generate_password
 
 
@@ -39,12 +44,37 @@ def _is_allowed_local_origin(origin: str) -> bool:
     return parsed.scheme in {"http", "https"} and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
 
 
-def make_handler(storage: WorkspaceStorage, portal_dir: Path):
+def make_handler(storage: WorkspaceStorage, portal_dir: Path, session_token: str = ""):
     portal_root = portal_dir.resolve()
+    required_token = session_token.strip()
 
     class MasterAdminHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             return
+
+        def _is_authorized(self) -> bool:
+            if not required_token:
+                return True
+            hdr_tok = self.headers.get("X-RepoDoctor-Token", "").strip()
+            if hdr_tok and secrets.compare_digest(hdr_tok, required_token):
+                return True
+            raw_cookie = self.headers.get("Cookie", "")
+            if raw_cookie:
+                jar = SimpleCookie()
+                try:
+                    jar.load(raw_cookie)
+                except Exception:
+                    return False
+                morsel = jar.get("rd_session")
+                if morsel and secrets.compare_digest(morsel.value, required_token):
+                    return True
+            return False
+
+        def _require_auth_json(self) -> bool:
+            if self._is_authorized():
+                return True
+            self._send_json({"error": "Unauthorized: buka dashboard lewat URL bertoken di terminal."}, 401)
+            return False
 
         def _send_json(self, data: Any, status: int = 200) -> None:
             body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -113,6 +143,29 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
             path = parsed.path
 
             if path == "/" or path == "/index.html":
+                if required_token:
+                    qs = parse_qs(parsed.query)
+                    q_tok = (qs.get("token") or [""])[0].strip()
+                    if q_tok and secrets.compare_digest(q_tok, required_token):
+                        self.send_response(HTTPStatus.FOUND)
+                        self.send_header("Set-Cookie", f"rd_session={required_token}; HttpOnly; SameSite=Strict; Path=/")
+                        self.send_header("Location", "/")
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        return
+                    if not self._is_authorized():
+                        self._send_html(
+                            "<!doctype html><html><head><meta charset='utf-8'><title>Repo Doctor — Sesi Terkunci</title>"
+                            "<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}"
+                            ".card{max-width:480px;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:28px}"
+                            "h2{margin:0 0 10px;color:#38bdf8}p{color:#cbd5e1;line-height:1.6}code{background:#0f172a;padding:2px 6px;border-radius:6px;color:#fbbf24}</style></head>"
+                            "<body><div class='card'><h2>Master Admin Terkunci</h2>"
+                            "<p>Demi melindungi Master Password Vault dari script lokal lain, dashboard ini memakai token sesi acak.</p>"
+                            "<p>Buka URL lengkap bertoken (<code>http://127.0.0.1:PORT/?token=...</code>) yang tampil di terminal <code>audit.py serve</code>.</p>"
+                            "</div></body></html>",
+                            status=401,
+                        )
+                        return
                 tpl = (TEMPLATES_DIR / "dashboard.html").read_text(encoding="utf-8")
                 self._send_html(tpl)
                 return
@@ -125,6 +178,9 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
 
             if path.startswith("/portal/"):
                 self._serve_portal_file(path[len("/portal/"):])
+                return
+
+            if not self._require_auth_json():
                 return
 
             if path == "/api/state":
@@ -203,6 +259,8 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
 
         def do_POST(self) -> None:
             if not self._check_csrf_origin():
+                return
+            if not self._require_auth_json():
                 return
             parsed = urlparse(self.path)
             path = parsed.path
@@ -357,6 +415,8 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
         def do_PATCH(self) -> None:
             if not self._check_csrf_origin():
                 return
+            if not self._require_auth_json():
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             try:
@@ -383,6 +443,8 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
         def do_DELETE(self) -> None:
             if not self._check_csrf_origin():
                 return
+            if not self._require_auth_json():
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             try:
@@ -404,14 +466,27 @@ def make_handler(storage: WorkspaceStorage, portal_dir: Path):
     return MasterAdminHandler
 
 
-def run_server(port: int = 8765, db_path: Path | None = None, portal_dir: Path = DEFAULT_PORTAL_DIR) -> None:
+def run_server(
+    port: int = 8765,
+    db_path: Path | None = None,
+    portal_dir: Path = DEFAULT_PORTAL_DIR,
+    *,
+    open_browser: bool = False,
+) -> None:
+    cleaned = cleanup_stale_temp_clones()
     storage = WorkspaceStorage(db_path) if db_path else WorkspaceStorage()
-    handler_cls = make_handler(storage, portal_dir)
+    session_token = secrets.token_urlsafe(24)
+    handler_cls = make_handler(storage, portal_dir, session_token=session_token)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler_cls)
-    print(f"\n  Repo Doctor Studio v{RULESET_VERSION} — Master Admin Dashboard")
-    print(f"  Buka di browser : http://127.0.0.1:{port}")
+    launch_url = f"http://127.0.0.1:{port}/?token={session_token}"
+    print(f"\n  Repo Doctor Studio v{RULESET_VERSION} — Master Admin Dashboard (Session-Protected)")
+    print(f"  Buka di browser : {launch_url}")
     print(f"  Database lokal  : {storage.db_path}")
+    if cleaned:
+        print(f"  Temp cleanup    : {cleaned} folder clone lama dibersihkan otomatis.")
     print(f"  Tekan Ctrl+C untuk mematikan (0% RAM saat ditutup).\n")
+    if open_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(launch_url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

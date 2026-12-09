@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .config import DEFAULT_HISTORY_DEPTH
-from .scanners.common import is_generated_file, iter_repo_files, read_text_safe, safe_rmtree
+from .scanners.common import cleanup_stale_temp_clones, is_generated_file, iter_repo_files, read_text_safe, safe_rmtree
 
 GITHUB_URL_RE = re.compile(
     r"^(https?://(www\.)?(github\.com|gitlab\.com|bitbucket\.org)/[^\s]+|git@[^\s]+)$",
@@ -148,6 +148,7 @@ def resolve_target(target: str, history_depth: int = DEFAULT_HISTORY_DEPTH) -> I
     and ALWAYS deletes it on exit so 0 bytes remain on disk.
     """
     if is_git_url(target):
+        cleanup_stale_temp_clones()
         temp_dir = Path(tempfile.mkdtemp(prefix="repo_auditor_clone_"))
         clone_dest = temp_dir / "repo"
         depth = max(1, int(history_depth or 1))
